@@ -7108,10 +7108,37 @@ if (modo === 'comparar') {
   let fallos = 0;
   let errorForzadoFunciono = false;
   let cualquierBtnMedido = false;
-  const conteos = {}; // a.nombre -> { btn, chip }
+  let cualquierChipMedido = false;
+  // T99: conteos por ancho **y vista**. El Home sano (`home`), su estado de
+  // error forzado (`home-error`) y el detalle (`detalle`) van separados.
+  const conteos = {}; // a.nombre -> { home: { btn, chip }, 'home-error': {...}, detalle: {...} }
+  const sumar = (ancho, vista, items) => {
+    const c = (conteos[ancho] ??= {});
+    const v = (c[vista] ??= { btn: 0, chip: 0 });
+    v.btn += items.btn.length;
+    v.chip += items.chip.length;
+    if (items.chip.length) cualquierChipMedido = true;
+  };
+  const volcar = (ancho, vista, items) => {
+    for (const it of items.btn) {
+      const ok = it.w >= 44 && it.h >= 44;
+      if (!ok) fallos++;
+      cualquierBtnMedido = true;
+      console.log(
+        `| ${ancho} | ${vista} | btn | ${it.texto || '—'} | ${it.w} | ${it.h} | ${ok ? 'sí' : 'NO'} |`
+      );
+    }
+    for (const it of items.chip) {
+      const ok = it.h >= 40;
+      if (!ok) fallos++;
+      console.log(
+        `| ${ancho} | ${vista} | chip | ${it.texto || '—'} | ${it.w} | ${it.h} | ${ok ? 'sí' : 'NO'} |`
+      );
+    }
+  };
   try {
-    console.log('| ancho | primitiva | texto | w | h | ok |');
-    console.log('|---|---|---|---:|---:|:--:|');
+    console.log('| ancho | vista | primitiva | texto | w | h | ok |');
+    console.log('|---|---|---|---|---:|---:|:--:|');
     for (const a of ANCHOS) {
       await page.setViewportSize({ width: a.w, height: a.h });
       await page.goto(BASE, { waitUntil: 'domcontentloaded' });
@@ -7120,6 +7147,8 @@ if (modo === 'comparar') {
 
       // 1. Medición del Home sano (cubre .chip y los .btn que existan).
       const sano = await page.evaluate(MEDIR_TACTILES);
+      sumar(a.nombre, 'home', sano);
+      volcar(a.nombre, 'home', sano);
 
       // 2. Forzar el estado de error de una fila: rechazar GetHomeSection y pulsar
       //    "Actualizar" para que aparezca el botón "Reintentar" (.btn).
@@ -7131,8 +7160,6 @@ if (modo === 'comparar') {
         return true;
       });
 
-      let errorBtn = [],
-        errorChip = [];
       if (forzado) {
         try {
           await page.locator('button.actualizar').click();
@@ -7142,8 +7169,8 @@ if (modo === 'comparar') {
           // Si no aparece el "Reintentar", se mide lo que haya.
         }
         const err = await page.evaluate(MEDIR_TACTILES);
-        errorBtn = err.btn;
-        errorChip = err.chip;
+        sumar(a.nombre, 'home-error', err);
+        volcar(a.nombre, 'home-error', err);
       }
 
       // Restaurar siempre la función original, también si falló el forzado.
@@ -7153,28 +7180,25 @@ if (modo === 'comparar') {
           app.GetHomeSection = window.__origGetHomeSection;
       });
 
-      const btnItems = [...sano.btn, ...errorBtn];
-      const chipItems = [...sano.chip, ...errorChip];
-      conteos[a.nombre] = { btn: btnItems.length, chip: chipItems.length };
-
-      for (const it of btnItems) {
-        const ok = it.w >= 44 && it.h >= 44;
-        if (!ok) fallos++;
-        cualquierBtnMedido = true;
-        console.log(
-          `| ${a.nombre} | btn | ${it.texto || '—'} | ${it.w} | ${it.h} | ${ok ? 'sí' : 'NO'} |`
-        );
+      // 3. T99: segunda vista estable (detalle de AnimeAV1). En la app real no
+      //    renderiza ningún `.chip` (Chip.svelte no se importa en ninguna vista),
+      //    pero se mide con el mismo MEDIR_TACTILES y se reporta el 0 por vista.
+      try {
+        await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('.fila .carrusel .tarjeta', { timeout: 60000 }).catch(() => {});
+        await buscar(page, 'bleach');
+        await abrirDetalle(page, 'animeav1');
+        const det = await page.evaluate(MEDIR_TACTILES);
+        sumar(a.nombre, 'detalle', det);
+        volcar(a.nombre, 'detalle', det);
+      } catch (e) {
+        conteos[a.nombre] ??= {};
+        conteos[a.nombre].detalle ??= { btn: 0, chip: 0 };
+        log(`AVISO: no se pudo medir el detalle en ${a.nombre}: ${e.message}`);
       }
-      for (const it of chipItems) {
-        const ok = it.h >= 40;
-        if (!ok) fallos++;
-        console.log(
-          `| ${a.nombre} | chip | ${it.texto || '—'} | ${it.w} | ${it.h} | ${ok ? 'sí' : 'NO'} |`
-        );
-      }
-      console.log(
-        `| ${a.nombre} | conteo | btn=${btnItems.length} chip=${chipItems.length} | | | |`
-      );
+      const c = conteos[a.nombre];
+      const total = Object.values(c).reduce((n, v) => n + v.btn + v.chip, 0);
+      console.log(`| ${a.nombre} | total | conteo | btn=${Object.values(c).reduce((n, v) => n + v.btn, 0)} chip=${Object.values(c).reduce((n, v) => n + v.chip, 0)} | | | ${total > 0 ? 'sí' : 'NO'} |`);
     }
   } catch (e) {
     log('error:', e.message);
@@ -7182,12 +7206,14 @@ if (modo === 'comparar') {
   } finally {
     await browser.close();
   }
-  // Anti falso verde: por ancho, el total medido (btn + chip) no puede ser 0.
+  // Anti falso verde: por ancho, el total medido (btn + chip, en todas las
+  // vistas) no puede ser 0.
   for (const a of ANCHOS) {
-    const c = conteos[a.nombre] || { btn: 0, chip: 0 };
-    if (c.btn + c.chip === 0) {
+    const c = conteos[a.nombre] || {};
+    const total = Object.values(c).reduce((n, v) => n + v.btn + v.chip, 0);
+    if (total === 0) {
       fallos++;
-      log(`FALLO: ancho ${a.nombre} sin objetivos medidos (btn=${c.btn} chip=${c.chip})`);
+      log(`FALLO: ancho ${a.nombre} sin objetivos medidos (${JSON.stringify(c)})`);
     }
   }
   // Si el forzado de error funcionó, debe haberse medido al menos un .btn.
@@ -7195,10 +7221,20 @@ if (modo === 'comparar') {
     fallos++;
     log('FALLO: el forzado de error funcionó pero no se midió ningún .btn');
   }
-  console.log('\nConteos por ancho:');
+  // T99 paso 5: ninguna vista alcanzable renderiza `.chip` (Chip.svelte no se
+  // importa en frontend/src). No se inventa cobertura ni se cambia el criterio
+  // de aprobado: se avisa en cada ejecución para que la deuda quede visible.
+  if (!cualquierChipMedido) {
+    log(
+      'AVISO: no se midió ningún .chip (cobertura real 0). Chip.svelte no se usa en ninguna vista; ' +
+        'no se cambia el criterio de aprobado (T99 paso 5).'
+    );
+  }
+  console.log('\nConteos por ancho y vista:');
   for (const a of ANCHOS) {
-    const c = conteos[a.nombre] || { btn: 0, chip: 0 };
-    console.log(`  ${a.nombre}: btn=${c.btn} chip=${c.chip}`);
+    const c = conteos[a.nombre] || {};
+    const partes = Object.entries(c).map(([v, x]) => `${v} btn=${x.btn} chip=${x.chip}`);
+    console.log(`  ${a.nombre}: ${partes.join(' · ') || 'sin medición'}`);
   }
   console.log(fallos === 0 ? '\nTodos los objetivos táctiles cumplen.' : `\n${fallos} objetivos NO cumplen.`);
   process.exit(fallos === 0 ? 0 : 1);

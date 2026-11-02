@@ -170,7 +170,7 @@ NODE_PATH="$(npm root -g)/@playwright/mcp/node_modules" \
 | `capturar` | Tokens por `getComputedStyle` + `overflowH` de cada vista a 360/768/1280 |
 | `comparar` | Diferencias por canal (> `tol`) entre dos carpetas de capturas |
 | `pixel` | Color (hex + rgba) de un punto de una captura |
-| `tactiles` | Objetivos táctiles de las primitivas (`.btn` ≥ 44×44, `.chip` ≥ 40) |
+| `tactiles` | Objetivos táctiles de las primitivas (`.btn` ≥ 44×44, `.chip` ≥ 40) en Home (sano y error) y detalle, con conteos por ancho y vista; avisa si `.chip` = 0 |
 | `shell` | Barra inferior móvil, destinos, cajón, geometría y scroll T66/T67 |
 | `cabecera` | Cabecera compacta de detalle y reproductor (táctiles, sticky, título largo) |
 | `buscador` | Buscador y pestañas del Home en modo estrecho (lupa, ✕, foco) |
