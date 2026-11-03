@@ -86,6 +86,9 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T97b | Corregir la deriva de scroll +52 px del detalle (medición síncrona de la sinopsis) | T97 |
 | [x] | T98 | Cierre de la v1.5.1 (versión, CHANGELOG, docs y regla T90) | T95–T97b |
 | [x] | T99 | Cobertura real de `.chip` en `tactiles` (diagnóstico: primitiva huérfana; conteos por ancho y vista) | T95 |
+| [x] | T100 | Spike de `Type`: qué expone cada sitio en búsqueda, Home y detalle | — (informe en `docs/investigacion/tipo_anime.md`) |
+
+> **Resumen T100:** todos los sitios exponen el tipo de obra en el listado en bruto (JKAnime: `<li class="anime">`, `var animes` `"tipo"`/`"type"`, `<p class="badge">`; AnimeAV1: `results[].category`, `categoryId`/`category`, `latestMedia[].category`, detalle `media.category.slug`), pero `models.Anime` no tiene campo `Type` (solo `AnimeDetail.Type`) y ningún scraper de listado lo mapea. Vocabulario actual `series|movie|ova|special|unknown`; ONA es hueco (queda en `unknown`). Informe completo en `docs/investigacion/tipo_anime.md`. Ningún archivo de producto modificado.
 
 
 ## Desviaciones que afectan a tareas futuras (resumen)
