@@ -108,17 +108,25 @@ func detalleDeJSON(slug, ruta string, data []byte) (models.AnimeDetail, []models
 
 // detalleDeMedia mapea el objeto media a models.AnimeDetail y convierte su
 // lista de episodios. Es tolerante a campos ausentes: cada hueco queda en su
-// valor cero (Type "", Status "Desconocido", Genres y Episodes vacíos) sin
-// tumbar el conjunto; solo un episodes de tipo inesperado es error.
+// valor cero (Type "unknown", Status "Desconocido", Genres y Episodes
+// vacíos) sin tumbar el conjunto; solo un episodes de tipo inesperado es
+// error.
 func detalleDeMedia(slug string, media map[string]any) (models.AnimeDetail, []models.Episode, error) {
 	categoria, _ := media["category"].(map[string]any)
-	tipo, _ := categoria["slug"].(string)
+	tipoCrudo, _ := categoria["slug"].(string)
+	// El vocabulario del detalle es el único de models (NormalizeType);
+	// sin dato nunca queda vacío: "unknown" (T101). kindEpisodio sigue
+	// leyendo el slug crudo porque su lógica es del sitio.
+	tipo := models.NormalizeType(tipoCrudo)
+	if tipo == "" {
+		tipo = "unknown"
+	}
 
 	lista, err := listaEpisodios(media)
 	if err != nil {
 		return models.AnimeDetail{}, nil, fmt.Errorf("animeav1: el detalle de %q: %w", slug, err)
 	}
-	kind := kindEpisodio(tipo, len(lista))
+	kind := kindEpisodio(tipoCrudo, len(lista))
 	episodios := convertirEpisodios(slug, textoDe(media["title"]), idTexto(media["id"]), kind, lista)
 
 	// TotalEpisodes = episodesCount del sitio (el campo "Episodios" de la

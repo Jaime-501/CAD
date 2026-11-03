@@ -125,6 +125,17 @@ func TestHomeParseaSeccionEmision(t *testing.T) {
 	if len(s.Items) != 30 {
 		t.Fatalf("items = %d, quería 30 (los del fixture)", len(s.Items))
 	}
+
+	// Recuento exacto por tipo de "tipo" (respaldo "type") del JSON embebido
+	// (T101). Lo reproduce:
+	// grep -oE '"tipo":"[^"]*"' testdata/home_directorio_emision.html | sort | uniq -c
+	tipos := map[string]int{}
+	for _, a := range s.Items {
+		tipos[a.Type]++
+	}
+	if tipos["series"] != 29 || tipos["ona"] != 1 || len(tipos) != 2 {
+		t.Errorf("tipos = %v, quería series=29 ona=1 (total 30)", tipos)
+	}
 	if s.Items[0].ID != "hyouken-no-majutsushi-ga-sekai-wo-suberu-ii" {
 		t.Errorf("primer item = %q, quería hyouken-no-majutsushi-ga-sekai-wo-suberu-ii", s.Items[0].ID)
 	}
@@ -164,6 +175,18 @@ func TestHomeParseaSeccionRecientes(t *testing.T) {
 	}
 	if len(s.Items) != 32 {
 		t.Fatalf("items = %d, quería 32 (las tarjetas del fixture)", len(s.Items))
+	}
+
+	// Recuento exacto por tipo del badge visible de cada tarjeta (T101). Lo
+	// reproduce:
+	// grep -oE '<p class="badge (TV|ONA|Movie|OVA)"> [^<]* </p>' testdata/home_portada.html | sort | uniq -c
+	tipos := map[string]int{}
+	for _, a := range s.Items {
+		tipos[a.Type]++
+	}
+	if tipos["series"] != 11 || tipos["ona"] != 5 || tipos["ova"] != 7 ||
+		tipos["movie"] != 9 || len(tipos) != 4 {
+		t.Errorf("tipos = %v, quería series=11 ona=5 ova=7 movie=9 (total 32)", tipos)
 	}
 	if s.Items[0].ID != "holy-knight" {
 		t.Errorf("primer item = %q, quería holy-knight", s.Items[0].ID)

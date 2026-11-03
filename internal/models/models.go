@@ -3,12 +3,16 @@
 // etiquetas en minúsculas y snake_case (Wails usa encoding/json).
 package models
 
-// Anime es el resultado de una búsqueda (lo que ve la UI en la cuadrícula).
+// Anime es el resultado de una búsqueda o de una sección del Home (lo que ve
+// la UI en la cuadrícula). Type se normaliza con NormalizeType
+// (series|movie|ova|ona|special|unknown); "" significa que ese listado no
+// informa del tipo (T101).
 type Anime struct {
 	ID       string `json:"id"`
 	Title    string `json:"title"`
 	CoverURL string `json:"cover_url"`
 	Provider string `json:"provider"`
+	Type     string `json:"type"`
 }
 
 // EpisodeKind distingue entre episodio de serie, película y especial.
@@ -21,7 +25,8 @@ const (
 )
 
 // AnimeDetail son los metadatos completos de una serie o película.
-// Type se normaliza a series|movie|ova|special|unknown (T08).
+// Type se normaliza con NormalizeType (series|movie|ova|ona|special|unknown)
+// y nunca queda vacío: sin dato es "unknown" (T08/T101).
 type AnimeDetail struct {
 	ID            string   `json:"id"`
 	Title         string   `json:"title"`

@@ -88,6 +88,9 @@ func (j *JkAnime) parseSearch(ctx context.Context, doc *goquery.Document, base *
 			Title:    titulo,
 			CoverURL: absoluta(base, strings.TrimSpace(s.Find(".anime__item__pic").First().AttrOr("data-setbg", ""))),
 			Provider: providerName,
+			// El tipo del listado es <li class="anime">Serie</li> dentro de
+			// .anime__item__text (fixture search.html, T100/T101).
+			Type: models.NormalizeType(s.Find("li.anime").First().Text()),
 		})
 	})
 	return out

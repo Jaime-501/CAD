@@ -113,6 +113,14 @@ func TestHomeParseaSeccionEmision(t *testing.T) {
 	if len(s.Items) != 20 {
 		t.Fatalf("items = %d, quería 20 (los del fixture)", len(s.Items))
 	}
+	// Recuento exacto por tipo del catálogo filtrado (T101): series 18, ona 2.
+	tipos := map[string]int{}
+	for _, item := range s.Items {
+		tipos[item.Type]++
+	}
+	if tipos["series"] != 18 || tipos["ona"] != 2 || len(tipos) != 2 {
+		t.Errorf("tipos = %v, quería series=18 ona=2 (total 20)", tipos)
+	}
 	if s.Items[0].ID != "battle-spirits-re-zekkai-no-kuu" {
 		t.Errorf("primer item = %q, quería battle-spirits-re-zekkai-no-kuu", s.Items[0].ID)
 	}
@@ -149,6 +157,15 @@ func TestHomeParseaSeccionRecientes(t *testing.T) {
 	}
 	if len(s.Items) != 20 {
 		t.Fatalf("items = %d, quería 20 (los del fixture)", len(s.Items))
+	}
+	// latestMedia[].category trae {id,name} sin slug: el tipo sale del name
+	// de respaldo (T101): series 19, ona 1 en este fixture.
+	tipos := map[string]int{}
+	for _, item := range s.Items {
+		tipos[item.Type]++
+	}
+	if tipos["series"] != 19 || tipos["ona"] != 1 || len(tipos) != 2 {
+		t.Errorf("tipos = %v, quería series=19 ona=1 (total 20)", tipos)
 	}
 	if s.Items[0].ID != "hotaru-no-yomeiri" {
 		t.Errorf("primer item = %q, quería hotaru-no-yomeiri", s.Items[0].ID)

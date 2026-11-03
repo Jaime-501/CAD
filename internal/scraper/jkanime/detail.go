@@ -215,46 +215,12 @@ func csrfToken(doc *goquery.Document) string {
 	return token
 }
 
-// normalizarTipo traduce el tipo del sitio (español, con o sin acentos) a
-// los valores de models.AnimeDetail.Type: series|movie|ova|special|unknown.
-// Un valor vacío o no reconocido es unknown.
+// normalizarTipo traduce el tipo del sitio al vocabulario único de models
+// (NormalizeType: series|movie|ova|ona|special|unknown). En el detalle nunca
+// queda vacío: un valor ausente o no reconocido es "unknown".
 func normalizarTipo(raw string) string {
-	t := minusculasSinAcentos(raw)
-	switch t {
-	case "serie", "series", "tv", "tv serie", "tv series", "serietv":
-		return tipoSerie
-	case "pelicula", "movie", "film", "pelcula":
-		return tipoPelicula
-	case "ova":
-		return tipoOVA
-	case "especial", "special", "especiales":
-		return tipoEspecial
-	case "":
-		return tipoDesconocido
-	}
-	// Tolerancia a variantes con texto extra ("Serie TV", "Película OVA").
-	switch {
-	case strings.Contains(t, "pelicula") || strings.Contains(t, "movie") || strings.Contains(t, "film"):
-		return tipoPelicula
-	case strings.Contains(t, "ova"):
-		return tipoOVA
-	case strings.Contains(t, "especial") || strings.Contains(t, "special"):
-		return tipoEspecial
-	case strings.Contains(t, "serie"):
-		return tipoSerie
+	if tipo := models.NormalizeType(raw); tipo != "" {
+		return tipo
 	}
 	return tipoDesconocido
 }
-
-// minusculasSinAcentos baja a minúsculas y quita las tildes y la ñ para
-// comparar el tipo del sitio sin depender de la forma exacta en que el
-// autor lo escriba ("Película" = "Pelicula").
-func minusculasSinAcentos(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
-	return acentosReemplazados.Replace(s)
-}
-
-// acentosReemplazados cubre las vocales tildadas y la ñ del español.
-var acentosReemplazados = strings.NewReplacer(
-	"á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n",
-)

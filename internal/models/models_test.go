@@ -31,16 +31,17 @@ func TestAnimeIdaYVuelta(t *testing.T) {
 		Title:    "Bleach",
 		CoverURL: "https://example.test/bleach.jpg",
 		Provider: "jkanime",
+		Type:     "series",
 	}
 
 	var out Anime
 	roundTrip(t, &in, &out)
 
+	// Las cinco claves y su orden fijan el modelo TS que genera Wails (T101).
+	want := `{"id":"bleach","title":"Bleach","cover_url":"https://example.test/bleach.jpg","provider":"jkanime","type":"series"}`
 	raw, _ := json.Marshal(in)
-	for _, key := range []string{`"id"`, `"title"`, `"cover_url"`, `"provider"`} {
-		if !strings.Contains(string(raw), key) {
-			t.Errorf("falta la etiqueta %s en %s", key, raw)
-		}
+	if string(raw) != want {
+		t.Errorf("JSON =\n %s\nquería\n %s", raw, want)
 	}
 }
 
