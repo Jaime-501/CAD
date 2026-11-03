@@ -13,27 +13,39 @@ import type { VideoSourceView } from './api';
  */
 export type FiltroIdioma = 'SUB' | 'DUB' | null;
 
-/** Tipos de detalle que traen los dos proveedores → texto amable para la ficha. */
+/**
+ * Vocabulario normalizado de `models.NormalizeType` (T101) → texto amable.
+ * `unknown` no tiene etiqueta propia: `etiquetaTipo` devuelve `''` y
+ * `etiquetaTipoTarjeta` también.
+ */
 const TIPOS: Record<string, string> = {
-  'tv-anime': 'TV',
   series: 'Serie',
   movie: 'Película',
-  pelicula: 'Película',
   ova: 'OVA',
   ona: 'ONA',
   special: 'Especial',
-  especial: 'Especial',
 };
 
 /**
- * Etiqueta del tipo de detalle (`AnimeDetail.type`): traduce los valores
- * crudos de los proveedores (`tv-anime`, `series`, `movie`…) y deja el resto
- * tal cual. Vacío/`unknown` → sin etiqueta.
+ * Etiqueta del tipo de detalle (`AnimeDetail.type`): traduce el vocabulario
+ * normalizado (`series`, `movie`, `ova`, `ona`, `special`) y deja el resto
+ * tal cual (comportamiento heredado: una cadena no reconocida se muestra
+ * recortada, sin cambios de mayúsculas). Vacío/`unknown` → sin etiqueta.
  */
 export function etiquetaTipo(tipo: string): string {
   const t = tipo.trim();
   if (t === '' || t === 'unknown') return '';
   return TIPOS[t.toLowerCase()] ?? t;
+}
+
+/**
+ * Etiqueta de tipo para la insignia de una tarjeta (T102): solo los cinco
+ * tipos con texto del vocabulario. `''`, `unknown` y cualquier valor no
+ * reconocido devuelven `''`, así que la tarjeta no pinta insignia (p. ej. los
+ * favoritos, que no llevan `type`).
+ */
+export function etiquetaTipoTarjeta(tipo: string): string {
+  return TIPOS[tipo.trim().toLowerCase()] ?? '';
 }
 
 /**

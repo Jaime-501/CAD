@@ -41,6 +41,7 @@ export async function retomar(item: models.WatchProgress): Promise<RetomarResult
     title: tituloVisible(item),
     cover_url: item.cover_url,
     provider: proveedor,
+    type: '',
   };
   const sel: SeleccionAnime = {
     provider: anime.provider,

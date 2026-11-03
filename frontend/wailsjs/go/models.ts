@@ -42,6 +42,7 @@ export namespace models {
 	    title: string;
 	    cover_url: string;
 	    provider: string;
+	    type: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Anime(source);
@@ -53,6 +54,7 @@ export namespace models {
 	        this.title = source["title"];
 	        this.cover_url = source["cover_url"];
 	        this.provider = source["provider"];
+	        this.type = source["type"];
 	    }
 	}
 	export class AnimeDetail {
