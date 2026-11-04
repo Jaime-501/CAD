@@ -254,11 +254,11 @@ func tipoDirectorio(item directorioItem) string {
 // tipoReciente lee el tipo crudo de una tarjeta de la portada:
 // <div class="card-info"><p class="badge finished">…</p><p class="badge OVA"> OVA </p></div>.
 // Se elige el badge cuya clase es uno de los códigos de tipo del sitio
-// (TV, ONA, OVA, Movie): así se descartan los badges de estado ("finished",
-// "currently"). Del badge elegido se usa el texto visible ("Serie",
-// "Pelicula", "OVA", "ONA") y, si viniera vacío, la clase inglesa de respaldo
-// ("TV", "Movie", "OVA", "ONA"). Sin badge de tipo devuelve "" (la tarjeta no
-// informa del tipo).
+// (TV, ONA, OVA, Movie, Special): así se descartan los badges de estado
+// ("finished", "currently", "notyet"). Del badge elegido se usa el texto
+// visible ("Serie", "Pelicula", "OVA", "ONA", "Especial") y, si viniera
+// vacío, la clase inglesa de respaldo ("TV", "Movie", "OVA", "ONA",
+// "Special"). Sin badge de tipo devuelve "" (la tarjeta no informa del tipo).
 func tipoReciente(s *goquery.Selection) string {
 	var crudo string
 	s.Parent().Find(".card-info p.badge").EachWithBreak(func(_ int, badge *goquery.Selection) bool {
@@ -276,10 +276,10 @@ func tipoReciente(s *goquery.Selection) string {
 }
 
 // esClaseDeTipo reconoce las clases con las que la portada pinta el tipo de
-// obra; los estados ("finished", "currently") quedan fuera.
+// obra; los estados ("finished", "currently", "notyet") quedan fuera.
 func esClaseDeTipo(clase string) bool {
 	switch strings.ToLower(clase) {
-	case "tv", "ona", "ova", "movie":
+	case "tv", "ona", "ova", "movie", "special":
 		return true
 	}
 	return false

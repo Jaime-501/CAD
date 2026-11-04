@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -83,6 +84,28 @@ func portadaDePrueba(t *testing.T, items ...directorioItem) []byte {
 	}
 	b.WriteString("</body></html>")
 	return []byte(b.String())
+}
+
+// parseRecientesDePrueba sirve una portada en el servidor local y parsea la
+// sección "recientes" sin el tope de Home (maxItemsRecientes), para poder
+// inspeccionar todas las tarjetas del fixture.
+func parseRecientesDePrueba(t *testing.T, portada []byte) []models.Anime {
+	t.Helper()
+	srv, _ := servidorHome(t, nil, portada)
+	j := New(clientePrueba(), srv.URL, &ExceptionResolver{})
+	base, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatalf("URL del servidor de pruebas inválida: %v", err)
+	}
+	doc, err := j.paginaHome(context.Background(), srv.URL, rutaPortada)
+	if err != nil {
+		t.Fatalf("descargando la portada de prueba: %v", err)
+	}
+	items, err := j.parseRecientes(context.Background(), doc, base)
+	if err != nil {
+		t.Fatalf("parseando recientes: %v", err)
+	}
+	return items
 }
 
 // buscarSeccion devuelve la sección por su id.
@@ -174,7 +197,7 @@ func TestHomeParseaSeccionRecientes(t *testing.T) {
 		t.Errorf("Title = %q, quería %q", s.Title, "Animes recientes")
 	}
 	if len(s.Items) != 32 {
-		t.Fatalf("items = %d, quería 32 (las tarjetas del fixture)", len(s.Items))
+		t.Fatalf("items = %d, quería 32 (tope maxItemsRecientes; el fixture tiene 33 tarjetas)", len(s.Items))
 	}
 
 	// Recuento exacto por tipo del badge visible de cada tarjeta (T101). Lo
@@ -201,7 +224,7 @@ func TestHomeParseaSeccionRecientes(t *testing.T) {
 		if s.Items[i].ID == "holy-knight" {
 			holy = &s.Items[i]
 		}
-		// En las 32 muestras del fixture la portada es el slug del id.
+		// En las 32 tarjetas que devuelve la sección la portada es el slug del id.
 		if sufijo := "/" + s.Items[i].ID + ".jpg"; !strings.HasSuffix(s.Items[i].CoverURL, sufijo) {
 			t.Errorf("item %q: CoverURL = %q, quería terminar en %s", s.Items[i].ID, s.Items[i].CoverURL, sufijo)
 		}
@@ -217,6 +240,89 @@ func TestHomeParseaSeccionRecientes(t *testing.T) {
 	}
 	if holy.Provider != providerName {
 		t.Errorf("Provider = %q, quería %q", holy.Provider, providerName)
+	}
+}
+
+func TestHomeRecientesReconoceBadgeSpecial(t *testing.T) {
+	_, portada := fixturesHome(t)
+	items := parseRecientesDePrueba(t, portada)
+
+	// El fixture tiene ahora 33 tarjetas (la última es la añadida en T101b con
+	// el badge Special); Home recorta a 32 por maxItemsRecientes, así que aquí
+	// se comprueba el parser, no el tope.
+	if len(items) != 33 {
+		t.Fatalf("items = %d, quería 33 (32 previas + la tarjeta Special)", len(items))
+	}
+
+	// Recuento exacto por tipo: los 32 anteriores más 1 special. Lo reproduce:
+	// grep -oE '<p class="badge (TV|ONA|Movie|OVA|Special)"> [^<]* </p>' \
+	//   testdata/home_portada.html | sort | uniq -c
+	tipos := map[string]int{}
+	for _, a := range items {
+		tipos[a.Type]++
+	}
+	if tipos["series"] != 11 || tipos["ona"] != 5 || tipos["ova"] != 7 ||
+		tipos["movie"] != 9 || tipos["special"] != 1 || len(tipos) != 5 {
+		t.Errorf("tipos = %v, quería series=11 ona=5 ova=7 movie=9 special=1 (total 33)", tipos)
+	}
+
+	const id = "joshikousei-girls-high-specials"
+	var especial *models.Anime
+	for i := range items {
+		if items[i].ID == id {
+			especial = &items[i]
+		}
+	}
+	if especial == nil {
+		t.Fatalf("no encontré la tarjeta %q entre las 33", id)
+	}
+	if especial.Type != "special" {
+		t.Errorf("Type = %q, quería %q", especial.Type, "special")
+	}
+	if especial.Title != "Joshikousei: Girl's High Specials" {
+		t.Errorf("Title = %q, quería %q", especial.Title, "Joshikousei: Girl's High Specials")
+	}
+}
+
+func TestTipoRecienteDescartaBadgesDeEstado(t *testing.T) {
+	// Tarjeta artificial con el patrón real (documentado en PROGRESO.md): se
+	// varían solo los badges de .card-info para cubrir estados que el fixture
+	// no combina con cada tipo.
+	const tarjeta = `<html><body><div class="p-3 d-flex"><div class="custom_thumb_home"><a href="https://jkanime.net/x/"><img src="https://cdn.jkdesa.com/assets/images/animes/image/x.jpg" class="img-fluid rounded-start" alt="X"></a></div><div class="card-body-home"><h5 class="card-title"><a href="https://jkanime.net/x/">X</a><span></span></h5><div class="card-info">%s</div></div></div></body></html>`
+
+	casos := []struct {
+		nombre string
+		badges string
+		quiere string
+	}{
+		{"solo notyet", `<p class="badge notyet">Próximamente</p>`, ""},
+		{"solo finished", `<p class="badge finished">Concluido</p>`, ""},
+		{"notyet y Special", `<p class="badge notyet">Próximamente</p><p class="badge Special"> Especial </p>`, "special"},
+		{"finished y TV", `<p class="badge finished">Concluido</p><p class="badge TV"> Serie </p>`, "series"},
+	}
+	for _, c := range casos {
+		t.Run(c.nombre, func(t *testing.T) {
+			items := parseRecientesDePrueba(t, []byte(fmt.Sprintf(tarjeta, c.badges)))
+			if len(items) != 1 {
+				t.Fatalf("items = %d, quería 1", len(items))
+			}
+			if items[0].Type != c.quiere {
+				t.Errorf("Type = %q, quería %q", items[0].Type, c.quiere)
+			}
+		})
+	}
+}
+
+func TestEsClaseDeTipo(t *testing.T) {
+	for _, clase := range []string{"TV", "ONA", "OVA", "Movie", "Special", "special"} {
+		if !esClaseDeTipo(clase) {
+			t.Errorf("esClaseDeTipo(%q) = false, quería true", clase)
+		}
+	}
+	for _, clase := range []string{"finished", "currently", "notyet", "", "badge"} {
+		if esClaseDeTipo(clase) {
+			t.Errorf("esClaseDeTipo(%q) = true, quería false", clase)
+		}
 	}
 }
 
