@@ -45,7 +45,7 @@ Las decisiones **C** se cierran con valor final; las **P** se resuelven en §8 (
 
 ## 2. Especificación del almacén de descartados (C1)
 
-Nuevo archivo de producto: **`internal/db/descartados.go`** (mismo paquete `db` que historial/favoritos). No se toca `db.go` ni `favoritos.go`.
+Nuevo archivo de producto: **`internal/db/descartados.go`** (mismo paquete `db` que historial/favoritos). No se toca `favoritos.go`; de `db.go` solo se añade `DeleteEpisode` (§4).
 
 ### Estructura en disco
 
@@ -65,7 +65,7 @@ type DescartadoRegistro struct {
     DismissedAt int64  `json:"dismissed_at"`
 }
 
-type DescartadoClave struct {
+type ClaveAnime struct {
     Provider string
     AnimeID  string
 }
@@ -73,17 +73,18 @@ type DescartadoClave struct {
 
 Clave única: `Provider + ":" + AnimeID` (misma convención que `Favorite.Key()`, `v12.go:16` y `db.go:74` para el slug compartido).
 
-### API `db` propuesta
+### API `db` final (T104)
 
 | Firma | Rol |
 |-------|-----|
 | `func OpenDescartados(dir string) (*Descartados, error)` | Abre/crea; `dir==""` → `ErrDirectorioVacio`. |
-| `func (d *Descartados) Descartar(provider, animeID string, dismissedAt int64) (bool, error)` | **Re-descarte:** misma clave → `false` (no es nuevo) pero **actualiza** `dismissed_at` al sello nuevo; clave nueva → `true`. Si `dismissedAt == 0` lo sella con `now().Unix()`. |
+| `func (d *Descartados) Descartar(provider, animeID string, dismissedAt int64) (bool, error)` | **Re-descarte:** misma clave → `false` (no es nuevo) pero **actualiza** `dismissed_at` al sello nuevo; clave nueva → `true`. Si `dismissedAt == 0` lo sella con `now().Unix()`. No reescribe si el sello no cambia; valida proveedor y anime no vacíos. |
 | `func (d *Descartados) Restaurar(provider, animeID string) (bool, error)` | Elimina la entrada; `false` si no existía (no reescribe si no hubo cambio). |
-| `func (d *Descartados) DescartarClaves(claves []DescartadoClave) (int, error)` | Descarta en bloque una lista de claves (`provider`+`anime_id`); devuelve nº de entradas nuevas. **Sustituye** a `DescartarProveedor(provider)`: el almacén **no conoce el historial**; la lista de claves se compone en `internal/app` con `LastPerAnime`. |
-| `func (d *Descartados) RestaurarClaves(claves []DescartadoClave) (int, error)` | Restaura en bloque (quita entradas) para el «Deshacer» de C5; devuelve nº de entradas quitadas. |
-| `func (d *Descartados) Listar() []DescartadoRegistro` | Nunca nil; copias. |
-| `func (d *Descartados) EstaDescartado(provider, animeID string) bool` | Presencia por clave. |
+| `func (d *Descartados) DescartarClaves(claves []ClaveAnime, dismissedAt int64) (int, error)` | Descarta en bloque una lista de claves (`provider`+`anime_id`); devuelve nº de entradas nuevas. **Sustituye** a `DescartarProveedor(provider)`: el almacén **no conoce el historial**; la lista de claves se compone en `internal/app` con `LastPerAnime`. Las claves ya presentes actualizan el sello sin contar como nuevas; claves vacías se ignoran sin error y las duplicadas se deduplican; una sola escritura atómica. |
+| `func (d *Descartados) RestaurarClaves(claves []ClaveAnime) (int, error)` | Restaura en bloque (quita entradas) para el «Deshacer» de C5; devuelve nº de entradas quitadas. Claves vacías se ignoran sin error, duplicadas se deduplican, una sola escritura atómica. |
+| `func (d *Descartados) Vaciar() (int, error)` | Borra todas las entradas y devuelve cuántas había (lo usará `ClearProgress` en T105); 0 entradas no reescribe. |
+| `func (d *Descartados) Listar() []DescartadoRegistro` | Nunca nil; copias; orden `dismissed_at` desc y, con empate, clave asc (proveedor y slug). |
+| `func (d *Descartados) DescartadoEn(provider, animeID string) (int64, bool)` | Presencia por clave; devuelve el sello `dismissed_at` (el filtro de T105 lo compara con `updated_at`: un bool no basta). |
 
 ### Composición en `internal/app` (el almacén no conoce el historial)
 
@@ -150,12 +151,12 @@ Cerrado: **C7 se cierra** con la regla anterior.
 1. `OpenDescartados(dir) (*Descartados, error)` — Tests: dir vacío → `ErrDirectorioVacio`; archivo inexistente → vacío sin error; JSON corrupto → `.bak` + vacío; escritura atómica (rename) y `.bak`.
 2. `Descartar(provider, animeID, dismissedAt) (bool, error)` — Tests: idempotencia (misma clave → `false` **con `dismissed_at` actualizado**), `dismissedAt == 0` sella ahora, dos registros distintos, edge case «descartar → ver de nuevo → descartar otra vez» (§3).
 3. `Restaurar(provider, animeID) (bool, error)` — Tests: existente → `true` y deja de listarse; inexistente → `false` sin reescribir.
-4. `DescartarClaves(claves []DescartadoClave) (int, error)` — Tests: descarta varias de un proveedor, no toca otros proveedores, devuelve conteo de nuevas entradas.
-5. `RestaurarClaves(claves []DescartadoClave) (int, error)` — Tests: restaura en bloque para el Deshacer de C5.
-6. `Listar() []DescartadoRegistro` / `EstaDescartado` — Tests: nunca nil, orden, presencia.
-7. `DeleteEpisode(provider, animeID, episodeID string) (int, error)` (en `internal/db/db.go`, junto a `DeleteAnime` `db.go:236`) — borra un episodio (clave anime+episodio) del proveedor; usado por `BorrarProgresoEpisodio`. Tests: borrado de un episodio, conteo, cerrado → `ErrCerrado`.
+4. `DescartarClaves(claves []ClaveAnime, dismissedAt int64) (int, error)` — Tests: lote mixto (nuevas + existentes), vacías, duplicadas, devuelve conteo de nuevas entradas, una sola escritura atómica.
+5. `RestaurarClaves(claves []ClaveAnime) (int, error)` — Tests: restaura en bloque para el Deshacer de C5, lote mixto, vacías, duplicadas, una sola escritura atómica.
+6. `Vaciar() (int, error)` / `Listar() []DescartadoRegistro` / `DescartadoEn(provider, animeID string) (int64, bool)` — Tests: nunca nil, orden (`dismissed_at` desc, clave asc), copias, presencia y sello, vaciar con y sin entradas.
+7. `DeleteEpisode(provider, animeID, episodeID string) (int, error)` (en `internal/db/db.go`, junto a `DeleteAnime` `db.go:236`) — borra un episodio (clave anime+episodio) del proveedor; usado por `BorrarProgresoEpisodio`. Tests: borra solo ese episodio, no toca otros del mismo anime ni el mismo slug de otro proveedor, 0 sin reescritura, cerrado → `ErrCerrado`.
 
-Estima: **≈ 10–14 tests nuevos** en `internal/db/descartados_test.go` + pruebas de `DeleteEpisode` en `db_test.go`.
+Tests reales de T104: **15** en `internal/db/descartados_test.go` + **3** de `DeleteEpisode` en `db_test.go` = **18 nuevos**. `internal/db` pasa de 43 a **61** tests de primer nivel; el total del repositorio pasa de 437 a **455 `--- PASS`**.
 
 ### Capa `internal/app` (`nucleo.go` / nuevo archivo)
 
@@ -183,7 +184,7 @@ Todos con retorno `(valor, error)`, delegación 1:1 en `app.go` (patrón `app.go
 ### Recuento de tests Go
 
 - Referencia actual: **437 `--- PASS`** (citado en `PROGRESO.md:101`, T102 resumen).
-- Estimación nuevos: **≈ 16–22 tests** (`descartados_test.go` 10–14 + `nucleo` 6–8, incluida `DeleteEpisode`). No hay que borrar ninguno. `go test ./...` debe seguir pasando sin red (fixtures, `httptest.Server`).
+- Recuento real de T104: **18** (`descartados_test.go` 15 + 3 de `DeleteEpisode` en `db_test.go`); total del repositorio **455**. La previsión global queda en 24–26 al sumar los 6–8 del núcleo (T105). No hay que borrar ninguno. `go test ./...` debe seguir pasando sin red (fixtures, `httptest.Server`).
 
 ---
 
