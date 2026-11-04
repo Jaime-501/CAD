@@ -239,6 +239,18 @@ func (d *DB) DeleteAnime(provider, animeID string) (int, error) {
 	})
 }
 
+// DeleteEpisode borra el progreso de UN episodio concreto (T104) y devuelve
+// cuántos registros ha quitado. Se compara el proveedor con ProviderName()
+// —también alcanza a los registros antiguos sin el campo provider— y el
+// anime_id y episode_id deben coincidir exactamente: el mismo episodio de
+// otro anime o de otro proveedor no se toca. No existe ⇒ 0 sin error, sin
+// reescribir el archivo. Cerrado ⇒ ErrCerrado. Mismo estilo que DeleteAnime.
+func (d *DB) DeleteEpisode(provider, animeID, episodeID string) (int, error) {
+	return d.borrar(func(r models.WatchProgress) bool {
+		return r.AnimeID == animeID && r.EpisodeID == episodeID && r.ProviderName() == provider
+	})
+}
+
 // DeleteProvider borra todos los registros de un proveedor y devuelve cuántos
 // han sido (T41). Mismas reglas que DeleteAnime (ProviderName, 0 sin error,
 // ErrCerrado).

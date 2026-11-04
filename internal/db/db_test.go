@@ -420,6 +420,119 @@ func TestPersistenciaTrasReabrir(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
+// Borrado de un episodio (T104).
+// ---------------------------------------------------------------------------
+
+func TestDeleteEpisodeBorraSoloEseEpisodio(t *testing.T) {
+	dir := t.TempDir()
+	d := abrir(t, dir)
+	for _, p := range []struct{ anime, episodio string }{
+		{"bleach", "jkanime:bleach:episode:1"},
+		{"bleach", "jkanime:bleach:episode:2"},
+		{"bleach", "animeav1:bleach:episode:1"},
+		{"naruto", "jkanime:naruto:episode:1"},
+	} {
+		if err := d.SaveProgress(progreso(p.anime, p.episodio)); err != nil {
+			t.Fatalf("SaveProgress(%s): %v", p.episodio, err)
+		}
+	}
+
+	borrados, err := d.DeleteEpisode("jkanime", "bleach", "jkanime:bleach:episode:1")
+	if err != nil {
+		t.Fatalf("DeleteEpisode: %v", err)
+	}
+	if borrados != 1 {
+		t.Errorf("borrados = %d; solo se pedía un episodio", borrados)
+	}
+
+	bleach, err := d.GetProgress("bleach")
+	if err != nil {
+		t.Fatalf("GetProgress(bleach): %v", err)
+	}
+	if len(bleach) != 2 {
+		t.Fatalf("bleach = %+v; quería sus otros dos episodios intactos", bleach)
+	}
+	quedan := make(map[string]bool, len(bleach))
+	for _, r := range bleach {
+		quedan[r.ProviderName()+"/"+r.EpisodeID] = true
+	}
+	if quedan["jkanime/jkanime:bleach:episode:1"] {
+		t.Error("el episodio borrado sigue en el historial")
+	}
+	// El mismo episodio de otro proveedor y el de otro anime no se tocan.
+	if !quedan["animeav1/animeav1:bleach:episode:1"] {
+		t.Error("el mismo slug de otro proveedor no debe borrarse")
+	}
+	if naruto, err := d.GetProgress("naruto"); err != nil || len(naruto) != 1 {
+		t.Errorf("naruto = %+v (err=%v); no debe tocarse", naruto, err)
+	}
+
+	// Persiste: al reabrir el mismo directorio sigue borrado.
+	if err := d.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	reabierta, err := Open(dir)
+	if err != nil {
+		t.Fatalf("reabrir: %v", err)
+	}
+	defer reabierta.Close()
+	if registros, err := reabierta.GetProgress("bleach"); err != nil || len(registros) != 2 {
+		t.Errorf("bleach en disco = %+v (err=%v); el borrado debía persistir", registros, err)
+	}
+	sinTemporales(t, dir)
+}
+
+func TestDeleteEpisodeInexistenteDevuelveCeroSinReescribir(t *testing.T) {
+	dir := t.TempDir()
+	d := abrir(t, dir)
+	if err := d.SaveProgress(progreso("bleach", "jkanime:bleach:episode:1")); err != nil {
+		t.Fatalf("SaveProgress: %v", err)
+	}
+	ruta := filepath.Join(dir, nombreArchivo)
+	antes, err := os.ReadFile(ruta)
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+
+	for _, caso := range []struct{ proveedor, anime, episodio string }{
+		{"jkanime", "bleach", "jkanime:bleach:episode:2"},  // otro episodio
+		{"animeav1", "bleach", "jkanime:bleach:episode:1"}, // otro proveedor
+		{"jkanime", "naruto", "jkanime:bleach:episode:1"},  // otro anime
+	} {
+		borrados, err := d.DeleteEpisode(caso.proveedor, caso.anime, caso.episodio)
+		if err != nil {
+			t.Fatalf("DeleteEpisode(%+v): %v", caso, err)
+		}
+		if borrados != 0 {
+			t.Errorf("DeleteEpisode(%+v) = %d; no existe tal episodio", caso, borrados)
+		}
+	}
+	despues, err := os.ReadFile(ruta)
+	if err != nil {
+		t.Fatalf("ReadFile tras los borrados fallidos: %v", err)
+	}
+	if !bytes.Equal(antes, despues) {
+		t.Error("el archivo cambió con 0 borrados: no debe reescribirse")
+	}
+	if registros, err := d.GetProgress("bleach"); err != nil || len(registros) != 1 {
+		t.Errorf("bleach = %+v (err=%v); el episodio debía seguir", registros, err)
+	}
+}
+
+func TestDeleteEpisodeCerradoDevuelveErrCerrado(t *testing.T) {
+	d := abrir(t, t.TempDir())
+	if err := d.SaveProgress(progreso("bleach", "jkanime:bleach:episode:1")); err != nil {
+		t.Fatalf("SaveProgress: %v", err)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if _, err := d.DeleteEpisode("jkanime", "bleach", "jkanime:bleach:episode:1"); !errors.Is(err, ErrCerrado) {
+		t.Errorf("DeleteEpisode tras Close = %v; quería ErrCerrado", err)
+	}
+}
+
+// ---------------------------------------------------------------------------
 // Concurrencia (con -race).
 // ---------------------------------------------------------------------------
 
