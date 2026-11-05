@@ -9,7 +9,7 @@ Las decisiones **C** se cierran con valor final; las **P** se resuelven en §8 (
 
 ## 0. Contexto y estado actual (evidencia)
 
-- Wails expone **16 métodos de negocio** (`grep -n "^func (a \*App)" app.go` → 19 líneas; las 3 de ciclo de vida `startup` (70), `shutdown` (88), `contexto` (97) no cuentan): `SearchAnime` (110), `GetAnimeDetails` (120), `GetVideoSources` (133), `SaveProgress` (142), `GetProgress` (149), `GetHomeSection` (158), `AddFavorite` (165), `RemoveFavorite` (171), `ListFavorites` (177), `IsFavorite` (183), `GetRecentProgress` (189), `ResumeAnime` (198), `GetNextEpisode` (207), `DeleteProgressAnime` (213), `DeleteProviderProgress` (219), `ClearProgress` (225). De estos, **12** son de historial/progreso/retomar/favoritos (todos menos `SearchAnime`, `GetAnimeDetails`, `GetVideoSources`, `GetHomeSection`). **Nota post-T103b:** `GetRecentProgress` (189) conserva su nombre y pasa a devolver el listado «Continuar» filtrado (C3); no se añade `getHistorialContinuar` (se elimina del plan C8, §4).
+- Wails expone **16 métodos de negocio** (`grep -n "^func (a \*App)" app.go` → 19 líneas; las 3 de ciclo de vida `startup` (70), `shutdown` (88), `contexto` (97) no cuentan). **Estado tras T105:** 20 de negocio y 23 líneas (los 4 métodos de §4); `SearchAnime` (110), `GetAnimeDetails` (120), `GetVideoSources` (133), `SaveProgress` (142), `GetProgress` (149), `GetHomeSection` (158), `AddFavorite` (165), `RemoveFavorite` (171), `ListFavorites` (177), `IsFavorite` (183), `GetRecentProgress` (189), `ResumeAnime` (198), `GetNextEpisode` (207), `DeleteProgressAnime` (213), `DeleteProviderProgress` (219), `ClearProgress` (225). De estos, **12** son de historial/progreso/retomar/favoritos (todos menos `SearchAnime`, `GetAnimeDetails`, `GetVideoSources`, `GetHomeSection`). **Nota post-T103b:** `GetRecentProgress` (189) conserva su nombre y pasa a devolver el listado «Continuar» filtrado (C3); no se añade `getHistorialContinuar` (se elimina del plan C8, §4).
 - Núcleo: `internal/app/nucleo.go` (`GuardarProgreso` 506, `VerProgreso` 516, `HistorialReciente` 530 → `db.LastPerAnime` `db.go:199` + filtro C2 en `internal/app`, `BorrarHistorialAnime` 543, `BorrarHistorialProveedor` 559, `BorrarHistorialTodo` 573, favoritos 652–693) y `internal/app/retomar.go` (`Retomar` 61 lee `LastPerAnime` directamente; `SiguienteEpisodio` 106; `decidirRetomar` 194).
 - DB: `internal/db/db.go` (`Open` 104, `SaveProgress` 141, `GetProgress` 171 —animeID vacío devuelve el historial entero, orden de primera guardada, copia; cerrado → `(nil, ErrCerrado)` (`db.go:175-177`)—, `LastPerAnime` 199 —cerrado → lista vacía sin error, nunca nil; orden por `UpdatedAt` descendente, empate proveedor ascendente y `anime_id` ascendente—, `DeleteAnime` 236 —cerrado → `ErrCerrado`; no existe → `0, nil`—, `DeleteProvider` 245, `Clear` 253, `Close` 261) y `internal/db/favoritos.go` (`OpenFavorites` 44, `Add` 75, `Remove` 107, `Has` 125, `List` 136; **sin `Close`**).
 - Modelo: `internal/models/models.go:93-108` `WatchProgress` (`anime_id`, `episode_id`, `current_time`, `total_duration`, `is_watched`, `provider`, `anime_title`, `cover_url`, `episode_number`, `updated_at`; sin `dismissed_at`). `ProviderName()` en `internal/models/v12.go:62`.
@@ -38,7 +38,7 @@ Las decisiones **C** se cierran con valor final; las **P** se resuelven en §8 (
 | C5 | Borrar por proveedor / borrar todo en barra lateral | Pasan a **descartar en bloque** (con «Deshacer»); el borrado real queda solo en la vista Historial. | `BarraLateral.svelte:263-265` (papelera grupo), `295-298` (borrar todo); `historial.ts:189,208` hoy hacen borrado real —se redirigen a descarte—. |
 | C6 | «Deshacer» de un descarte | Eliminar la(s) entrada(s) del **almacén de descartados** (`Restaurar`/`RestaurarClaves`). | Nuevo almacén (C1). |
 | C7 | Borrar una serie / proveedor desde Historial | **NO purga** el almacén de descartados (inocuo por C2; el registro restaurado conserva su `updated_at` antiguo, menor que `dismissed_at`). Solo `ClearProgress` («Borrar todo») lo purga. El borrado real **sí tiene Deshacer** (`deshacerBorrado`, re-guarda progreso); el deshacer del descarte es `Restaurar`. | `DeleteProgressAnime` `app.go:213`/`db.go:236`; `ClearProgress` `app.go:225`/`db.Clear` `db.go:253`; `deshacerBorrado` `historial.ts:168`. |
-| C8 | Métodos nuevos y total Wails | Añadir 5 métodos Wails (ver §4). Total pasa de **16** a **21**: `GetHistorialCompleto`, `DescartarContinuarAnime`, `DescartarContinuarProveedor`, `RestaurarContinuarAnime`, `BorrarProgresoEpisodio`. Se elimina el planteado `getHistorialContinuar`; `GetRecentProgress` conserva nombre y ahora es Continuar filtrado. `DeleteProgressAnime`/`DeleteProviderProgress`/`ClearProgress` se conservan como borrado real, solo para Historial. | Total actual 16 (§0); nuevos en §4. |
+| C8 | Métodos nuevos y total Wails | **Opción A (T105):** añadir **4** métodos Wails (ver §4). Total pasa de **16** a **20**: `GetHistorialCompleto`, `DescartarContinuarClaves`, `RestaurarContinuarClaves`, `BorrarProgresoEpisodio`. El descarte de una serie, de un proveedor o de todo es la MISMA operación por claves: el frontend compone la lista. Se elimina el planteado `getHistorialContinuar`; `GetRecentProgress` conserva nombre y ahora es Continuar filtrado. `DeleteProgressAnime`/`DeleteProviderProgress`/`ClearProgress` se conservan como borrado real, solo para Historial. | Total actual 16 (§0); implementado en T105 (`app.go` 20 de negocio + 3 de ciclo de vida). |
 | C9 | Migración | **Sin migración**: almacén de descartados vacío ⇒ Continuar se comporta como hoy. | Nuevo archivo vacío al primer `Open` (patrón `db.go:104`). |
 
 ---
@@ -88,8 +88,9 @@ Clave única: `Provider + ":" + AnimeID` (misma convención que `Favorite.Key()`
 
 ### Composición en `internal/app` (el almacén no conoce el historial)
 
-- `DescartarContinuarProveedor(provider)`: claves = registros de `LastPerAnime()` de ese proveedor → `DescartarClaves`.
-- «Borrar todo» de la barra lateral (Continuar): se descarta todo lo que muestra Continuar, esto es, todas las claves de `HistorialReciente()` (filtrado por C2). Se compone en `internal/app` sobre `DescartarClaves` (una llamada por proveedor presente en la lista, o un lote con todas las claves —pendiente de decidir, §9). Cada bloque tiene su propio «Deshacer» mediante `RestaurarClaves`.
+- El núcleo **no compone listas**: expone `DescartarContinuarClaves`/`RestaurarContinuarClaves`, que traducen `models.ContinuarClave` a `db.ClaveAnime` y delegan en `DescartarClaves`/`RestaurarClaves`. Quien conoce el historial es el frontend: arma la lista desde `$historial` (`historial.ts`).
+- Descartar un proveedor: claves = los registros de ese proveedor en `$historial` → una sola llamada `DescartarContinuarClaves`.
+- «Borrar todo» de la barra lateral (Continuar): se descarta todo lo que muestra Continuar, esto es, todas las claves de `$historial` (que ya viene filtrado por C2) → **un solo lote** con todas las claves. Cada bloque tiene su propio «Deshacer» mediante `RestaurarContinuarClaves`.
 
 ### Comportamiento límite
 
@@ -108,14 +109,16 @@ Clave única: `Provider + ":" + AnimeID` (misma convención que `Favorite.Key()`
 ```
 resultado = []
 for r in LastPerAnime():          // un registro por (proveedor, slug)
-    d = descartados.EstaDescartado(r.Provider, r.AnimeID)
-    if !d:                        // no descartado → sigue en Continuar
+    sello, descartada = descartados.DescartadoEn(r.ProviderName(), r.AnimeID)
+    if !descartada:               // no descartado → sigue en Continuar
         resultado.append(r)
-    else if r.UpdatedAt > d.DismissedAt:  // C2: progreso nuevo resucita
+    else if r.UpdatedAt > sello:  // C2: progreso nuevo resucita (estricto)
         resultado.append(r)
     // updated_at == 0 nunca resucita (C2)
 return resultado   // nunca nil; copia
 ```
+
+`DescartadoEn` devuelve el **sello** `dismissed_at` (no un bool): el filtro necesita compararlo con `updated_at` (T104). Con el almacén de descartes nil (núcleo sin directorio de datos o con la apertura fallida), el bucle no consulta nada y el resultado es `LastPerAnime()` tal cual (C9).
 
 `GetRecentProgress` (`app.go:189` → `nucleo.go:530`) devuelve este listado filtrado. Lo consumen `historial.ts:31` (`cargarHistorial`) → `BarraLateral` y `FilaContinuar` (`FilaContinuar.svelte:84` usa `$historial`). Ambas superficies «Continuar» quedan consistentes.
 
@@ -128,11 +131,11 @@ return resultado   // nunca nil; copia
 
 | Caso | Resultado en Continuar | Razón |
 |------|------------------------|-------|
-| Serie descartada, sin progreso nuevo | No aparece | `EstaDescartado` true y no hay `updated_at > dismissed_at` |
+| Serie descartada, sin progreso nuevo | No aparece | `DescartadoEn` devuelve sello y no hay `updated_at > dismissed_at` |
 | Serie descartada, luego se guarda progreso (`updated_at > dismissed_at`) | Reaparece | C2 (`>` estricto) |
 | Serie descartada, guardado en el **mismo segundo** que el descarte | No aparece | `>` no `>=` (C2) evita resurrección por mismo segundo |
 | `updated_at == 0` (registro antiguo) | Nunca aparece | C2 |
-| Serie nunca descartada | Aparece normalmente | `EstaDescartado` false |
+| Serie nunca descartada | Aparece normalmente | `DescartadoEn` devuelve `false` |
 | Serie descartada → se vuelve a ver → se descarta otra vez | Reaparece tras ver de nuevo; el segundo descarte devuelve `false` (ya estaba descartada) pero **actualiza** `dismissed_at` al sello nuevo | C2 + re-descarte (C2) |
 
 ### C7 vs «Deshacer» de borrado en Historial
@@ -156,35 +159,37 @@ Cerrado: **C7 se cierra** con la regla anterior.
 6. `Vaciar() (int, error)` / `Listar() []DescartadoRegistro` / `DescartadoEn(provider, animeID string) (int64, bool)` — Tests: nunca nil, orden (`dismissed_at` desc, clave asc), copias, presencia y sello, vaciar con y sin entradas.
 7. `DeleteEpisode(provider, animeID, episodeID string) (int, error)` (en `internal/db/db.go`, junto a `DeleteAnime` `db.go:236`) — borra un episodio (clave anime+episodio) del proveedor; usado por `BorrarProgresoEpisodio`. Tests: borra solo ese episodio, no toca otros del mismo anime ni el mismo slug de otro proveedor, 0 sin reescritura, cerrado → `ErrCerrado`.
 
-Tests reales de T104: **15** en `internal/db/descartados_test.go` + **3** de `DeleteEpisode` en `db_test.go` = **18 nuevos**. `internal/db` pasa de 43 a **61** tests de primer nivel; el total del repositorio pasa de 437 a **455 `--- PASS`**.
+Tests reales de T104: **15** en `internal/db/descartados_test.go` + **3** de `DeleteEpisode` en `db_test.go` = **18 nuevos**. `internal/db` pasa de 43 a **61** tests de primer nivel. Línea base real al empezar T105: **458 `--- PASS`** (los 455 del recuento de T104 no incluían los 3 de T101b).
 
 ### Capa `internal/app` (`nucleo.go` / nuevo archivo)
 
-1. `HistorialReciente()` (modifica `nucleo.go:530`): aplica filtro C2 — Tests: descarta ocultas, resucita con `updated_at > dismissed_at`, `== 0` no resucita, mismo segundo no resucita, re-descarte actualiza sello.
-2. `DescartarContinuarAnime(provider, animeID) (int, error)` — delega en `Descartar` — Tests: 1 = nuevo, 0 = ya existía (sello nuevo).
-3. `DescartarContinuarProveedor(provider) (int, error)` — compone claves de `LastPerAnime` del proveedor → `DescartarClaves` — Tests: descarta bloque de un proveedor, cuenta de nuevas.
-4. `RestaurarContinuarAnime(provider, animeID) (int, error)` — delega en `Restaurar` — Tests: existente → 1, inexistente → 0.
-5. `HistorialCompleto() ([]models.WatchProgress, error)` — devuelve **todos** los episodios (delega en `VerProgreso("")` → `db.GetProgress("")`, `db.go:171`: historial entero, orden de primera guardada, copia), sin filtrar descartados. Necesario para P1 (vista Historial agrupa por serie desde todos los episodios). — Tests: devuelve todo sin filtrar descartadas.
-6. `BorrarProgresoEpisodio(provider, animeID, episodeID string) (int, error)` — delega en `db.DeleteEpisode` — Tests: borra un episodio, cuenta, cerrado → `ErrCerrado` vía núcleo.
+1. `HistorialReciente()` (modifica `nucleo.go:530`): aplica filtro C2 con `DescartadoEn` — Tests: descarta ocultas, resucita con `updated_at > dismissed_at`, `== 0` no resucita, mismo segundo no resucita, re-descarte actualiza sello, almacén nil y historial cerrado.
+2. `DescartarContinuarClaves(claves []models.ContinuarClave) (int, error)` — traduce a `db.ClaveAnime` y delega en `DescartarClaves` con sello 0 (lo pone el reloj del almacén). No valida el proveedor contra el registro (una serie puede venir de un proveedor retirado); db ignora vacías y deduplica. Lista vacía ⇒ `(0, nil)` sin tocar disco. Almacén nil ⇒ `ErrDescartadosNoDisponible`. — Tests: lote mixto, duplicadas, vacías, re-descarte cuenta 0.
+3. `RestaurarContinuarClaves(claves []models.ContinuarClave) (int, error)` — delega en `RestaurarClaves` (el «Deshacer»). Mismas reglas. — Tests: restaura solo las claves pedidas sin tocar otras, duplicadas, vacías, inexistentes.
+4. `HistorialCompleto() ([]models.WatchProgress, error)` — devuelve **todos** los episodios (delega en `GetProgress("")` → `db.GetProgress("")`, `db.go:171`: historial entero, orden de primera guardada, copia), sin filtrar descartados. Necesario para P1 (vista Historial agrupa por serie desde todos los episodios). Cerrado ⇒ `ErrCerrado`. — Tests: devuelve todo sin filtrar descartadas.
+5. `BorrarProgresoEpisodio(provider, animeID, episodeID string) (int, error)` — valida los tres no vacíos y delega en `db.DeleteEpisode` — Tests: borra un episodio, cuenta, vacíos rechazados, cerrado → `ErrCerrado` vía núcleo.
+6. `BorrarHistorialTodo()` (modifica el existente): tras `Clear` llama a `Descartados.Vaciar` (C7 revisado). Si `Clear` falla no vacía; si `Vaciar` falla devuelve el nº borrado del historial y el error. Los borrados de serie/proveedor no lo tocan. — Tests: «borrar todo» purga; borrados parciales no.
 
-Estima: **≈ 6–8 tests nuevos** en `internal/app` (pueden ir en `nucleo_test.go` o archivo aparte).
+El almacén de descartes se abre en `Arrancar` junto al historial y los favoritos (mismo directorio, mismo manejo de error: `slog.Warn` y la app sigue). La clave que cruza la capa Wails es `models.ContinuarClave` (`provider` + `anime_id`, sin `omitempty`).
 
-### Capa `app.go` (Wails) — 5 nuevos métodos → total 16 → 21
+Tests reales de T105: **8** `--- PASS` de primer nivel en `internal/app/continuar_test.go` (más 8 subtests); `internal/app` pasa de **76** a **84** y el total del repositorio de **458** a **466 `--- PASS`**.
+
+### Capa `app.go` (Wails) — 4 nuevos métodos → total 16 → 20
 
 | Método Wails | Firma | Capa | Grupo | Pruebas esperadas |
 |--------------|-------|------|-------|-------------------|
 | `GetHistorialCompleto` | `() ([]models.WatchProgress, error)` | `app.go` → `internal/app.HistorialCompleto` → `db.GetProgress("")` | Historial completo (vista Historial, sin filtrar) | `app.go`: delegación 1:1; `nucleo`: devuelve todo sin filtrar |
-| `DescartarContinuarAnime` | `(provider, animeID string) (int, error)` | `app.go` → núcleo → `db.Descartar` | Descarte uno (Continuar) | `1` nuevo / `0` ya existía con sello nuevo |
-| `DescartarContinuarProveedor` | `(provider string) (int, error)` | `app.go` → núcleo → `db.DescartarClaves` (claves de `LastPerAnime`) | Descarte bloque proveedor | Cuenta de nuevas entradas |
-| `RestaurarContinuarAnime` | `(provider, animeID string) (int, error)` | `app.go` → núcleo → `db.Restaurar` | Restaurar (quitar descarte) | `1` si existía / `0` si no |
+| `DescartarContinuarClaves` | `(claves []models.ContinuarClave) (int, error)` | `app.go` → núcleo → `db.DescartarClaves` | Descarte de una serie, un proveedor o todo (el frontend compone la lista) | Cuenta de claves nuevas |
+| `RestaurarContinuarClaves` | `(claves []models.ContinuarClave) (int, error)` | `app.go` → núcleo → `db.RestaurarClaves` | Restaurar / «Deshacer» | Cuenta de entradas quitadas |
 | `BorrarProgresoEpisodio` | `(provider, animeID, episodeID string) (int, error)` | `app.go` → núcleo → `db.DeleteEpisode` | Borrar un episodio (Historial, con Deshacer) | Cuenta de registros borrados |
 
-Todos con retorno `(valor, error)`, delegación 1:1 en `app.go` (patrón `app.go:142-227`). Los 4 métodos de borrado real (`DeleteProgressAnime` 213, `DeleteProviderProgress` 219, `ClearProgress` 225, + `GetRecentProgress` 189 que ahora es Continuar) se conservan para Historial.
+Todos con retorno `(valor, error)`, delegación 1:1 en `app.go` (patrón `app.go:142-227`). Los 4 métodos de borrado real (`DeleteProgressAnime`, `DeleteProviderProgress`, `ClearProgress`, + `GetRecentProgress` que ahora es Continuar) se conservan para Historial. **Estado real tras T105:** `grep -n "^func (a \*App)" app.go` → 23 líneas = **20 de negocio + 3 de ciclo de vida**.
 
 ### Recuento de tests Go
 
-- Referencia actual: **437 `--- PASS`** (citado en `PROGRESO.md:101`, T102 resumen).
-- Recuento real de T104: **18** (`descartados_test.go` 15 + 3 de `DeleteEpisode` en `db_test.go`); total del repositorio **455**. La previsión global queda en 24–26 al sumar los 6–8 del núcleo (T105). No hay que borrar ninguno. `go test ./...` debe seguir pasando sin red (fixtures, `httptest.Server`).
+- Referencia de partida del diseño: **437 `--- PASS`** (citado en `PROGRESO.md:101`, T102 resumen).
+- Recuento real de T104: **18** (`descartados_test.go` 15 + 3 de `DeleteEpisode` en `db_test.go`); línea base al empezar T105: **458** (incluye los 3 de T101b).
+- Recuento real de T105: **8** en `internal/app/continuar_test.go`; total del repositorio **466 `--- PASS`**. No se borró ningún test. `go test ./...` sigue pasando sin red (fixtures, `httptest.Server`).
 
 ---
 
@@ -273,8 +278,8 @@ T103b diseña; T104–T107b implementan. Partición corregida (incluye TODO el t
 | Tarea | Alcance | Archivos que toca | Depende de | Comprobación | Riesgo | Bindings / tests Go |
 |-------|---------|-------------------|------------|--------------|--------|---------------------|
 | **T104** | Almacén de descartados en `db` (C1) + `DeleteEpisode` para borrar un episodio | `internal/db/descartados.go` (+ `descartados_test.go`), `internal/db/db.go` (`DeleteEpisode`) | T103b | `go test ./internal/db/...`, `go vet`, `gofmt -l .` | Bajo (nuevo archivo, patrón `favoritos.go`) | No regenera bindings. +10–14 tests (`descartados_test.go`) + pruebas de `DeleteEpisode` |
-| **T105** | Filtro de Continuar en `internal/app` (C2/C3/C4) + métodos núcleo (`DescartarContinuarAnime/Proveedor`, `RestaurarContinuarAnime`, `HistorialCompleto`, `BorrarProgresoEpisodio`) | `internal/app/nucleo.go` (+ tests) | T104 | `go test ./internal/app/...`, `go test -race ./internal/app/...`, `go vet`, `gofmt -l .` | Medio (cambia semántica de `HistorialReciente`/`GetRecentProgress`; C4: `Retomar` sin cambios) | No regenera bindings aún. +6–8 tests |
-| **T106** | Bindings + `api.ts`: 5 nuevos métodos Wails (total 16 → 21) + consumir en `historial.ts` | `app.go` (+5 métodos), `frontend/src/api.ts`, `frontend/src/historial.ts`; regenerar `frontend/wailsjs/**` | T105 | `npm run build`/`check` (frontend), `go build ./...`, `go vet` | Medio (regenerar bindings; `npm run check` falla si falta `wailsjs`, `AGENTS.md`) | Regenera bindings. Sin tests Go nuevos |
+| **T105** | Filtro de Continuar en `internal/app` (C2/C3/C4) + métodos núcleo (`DescartarContinuarClaves`, `RestaurarContinuarClaves`, `HistorialCompleto`, `BorrarProgresoEpisodio`), purga de descartes en `BorrarHistorialTodo` y 4 métodos Wails en `app.go` (16 → 20) | `internal/app/nucleo.go`, `internal/app/continuar.go` (+ tests), `internal/models/v12.go` (`ContinuarClave`), `app.go` | T104 | `go test ./internal/app/...`, `go test -race ./internal/app/...`, `go vet`, `gofmt -l .` | Medio (cambia semántica de `HistorialReciente`/`GetRecentProgress`; C4: `Retomar` sin cambios) | No regenera bindings aún. **8** tests nuevos (real) |
+| **T106** | Bindings + `api.ts`: 4 métodos nuevos (total 16 → 20; `app.go` ya los tiene desde T105) + consumir en `historial.ts` | `frontend/src/api.ts`, `frontend/src/historial.ts`; regenerar `frontend/wailsjs/**` | T105 | `npm run build`/`check` (frontend), `go build ./...`, `go vet` | Medio (regenerar bindings; `npm run check` falla si falta `wailsjs`, `AGENTS.md`) | Regenera bindings. Sin tests Go nuevos |
 | **T107** | Vista Historial real (cajón **aún presente**): pestaña `pestanaHome='historial'`, `EstadoVista`, borrado real con Deshacer (C7), `HistorialCompleto` | `frontend/src/views.ts`, `ui.ts`, `App.svelte`, `BarraLateral.svelte`, vistas nuevas de Historial | T106 | `npm run check`, modos UI `favoritos`/`estados`/`busqueda` | Alto (nueva vista, navegación, `EstadoVista`; no mezclar con retirada del cajón) | — |
 | **T107a** | Retirada del cajón + cambios de Continuar: quitar `drawerOpen`/`inert`/velo/`onCerrarCajon`/`irAHistorial`, barra lateral con descarte (C5), fila móvil con ✕ + toast (P4) | `frontend/src/App.svelte`, `ui.ts`, `BarraLateral.svelte`, `BarraInferior.svelte`, `FilaContinuar.svelte`/`TarjetaContinuar.svelte`, `historial.ts` | T107 | `npm run check`, modos UI `shell`/`continuar`/`reproductor`/`estados`/`buscador` (§6) | Medio-alto (`inert`, foco, navegación; tarea independiente de T107 por corrección 8) | — |
 | **T107b** | Cierre: actualizar `verificar_ui.mjs` y `a11y_auditoria.mjs` según §6, borrar `Chip.svelte` y ajustar `tactiles` (T108), `PROGRESO.md`, `docs/firmas/`, bitácora | `docs/investigacion/ui/*.mjs`, `frontend/src/Chip.svelte` (y ajuste de `tactiles`), `PROGRESO.md`, `docs/firmas/db.md` | T104–T107a | `git status --short` limpio de código de producto; scripts UI en modo `capturar`/`comparar` | Bajo-medio | — |
@@ -283,9 +288,9 @@ T103b diseña; T104–T107b implementan. Partición corregida (incluye TODO el t
 
 **T107 y T107a NO se fusionan**: corrección 8 («no mezcles vista nueva y retirada del cajón»); son riesgos altos independientes (`inert`/foco se verifica con modos UI distintos en §6).
 
-**Cuándo se regeneran bindings**: tras T106 (los 5 nuevos métodos Wails). `npm run build`/`check` en frontend fallarán hasta regenerar (`frontend/wailsjs/**` es generado, NO EDITAR, `AGENTS.md`).
+**Cuándo se regeneran bindings**: tras T106 (los 4 nuevos métodos Wails; `app.go` ya los expone desde T105). `npm run build`/`check` en frontend fallarán hasta regenerar (`frontend/wailsjs/**` es generado, NO EDITAR, `AGENTS.md`).
 
-**Recuento tests Go**: referencia 437 `--- PASS` (`PROGRESO.md:101`). Estimación +16–22 (ver §4). No se borra ningún test existente. Frontend: **157** tests `.ts` totales (resumen T102).
+**Recuento tests Go**: referencia 437 `--- PASS` (`PROGRESO.md:101`); T104 +18 → **455**; T105 +8 → **466** (real). No se borra ningún test existente. Frontend: **157** tests `.ts` totales (resumen T102).
 
 ---
 
@@ -296,14 +301,14 @@ Resoluciones del humano (ya no son abiertas):
 | P | Pregunta | Resolución | Dónde queda |
 |---|----------|------------|-------------|
 | P1 | Estructura de la vista Historial | **Series agrupadas con episodios anidados.** `HistorialCompleto` devuelve todos los episodios (`db.GetProgress("")`); el frontend agrupa por serie. | §4, §5 |
-| P2 | «Borrar todo» en Historial; borrar serie/proveedor; Deshacer | **«Borrar todo» con confirmación previa**; borrar serie/proveedor en Historial **conserva su Deshacer actual** (`deshacerBorrado`, re-guarda progreso); los descartes en Continuar tienen Deshacer (`Restaurar`). | §3, §5 |
+| P2 | «Borrar todo» en Historial; borrar serie/proveedor; Deshacer | **«Borrar todo» con confirmación previa**; borrar serie/proveedor en Historial **conserva su Deshacer actual** (`deshacerBorrado`, re-guarda progreso); los descartes en Continuar tienen Deshacer (`RestaurarContinuarClaves`). | §3, §5 |
 | P3 | `Chip.svelte` (huérfana, 0 usos) | Se **borra como código muerto en el cierre** (T107b); `tactiles` deja de esperar `.chip`. | §7 (T107b) |
 | P4 | Descarte desde la fila móvil | **Botón ✕ de 44 px sobre la tarjeta + toast «Deshacer»**. | §5, §7 (T107a) |
 | P5 | Orden y etiqueta de los 4 destinos de `BarraInferior`; pestaña de escritorio | Orden **sin cambios**: Descubrir, Buscar, Favoritos, Historial; pestaña de escritorio **«Historial»**. | §5, §7 (T107a) |
 
 ### Decisiones abiertas (qué realmente sigue abierto)
 
-- «Borrar todo» de la barra lateral (Continuar): descarte en bloque de todo lo que muestra Continuar — composición por proveedor (`descartarContinuarProveedor` por cada proveedor de la lista) vs una sola operación `DescartarClaves` con todas las claves. Pendiente de decidir en T104/T105.
+Ninguna de producto. «Borrar todo» de la barra lateral (Continuar) quedó resuelto en T105: el frontend arma **una sola lista** de claves desde `$historial` y llama a `DescartarContinuarClaves` (un único lote; el «Deshacer» es `RestaurarContinuarClaves` con esas mismas claves).
 
 Todo lo demás de P1–P5 y C1–C9 está cerrado.
 
@@ -313,7 +318,7 @@ Todo lo demás de P1–P5 y C1–C9 está cerrado.
 
 1. `HistorialCompleto`: resuelto — devuelve **todos** los episodios (`db.GetProgress("")`, `db.go:171`), no uno por anime. Cierra la nota de §4 del informe T103.
 2. `GetProgress("")` con almacén cerrado: cerrado → `(nil, ErrCerrado)` (`db.go:175-177`). Cierra el Hueco 1 del informe T103.
-3. `BorrarProgresoEpisodio`: firma exacta `(provider, animeID, episodeID string) (int, error)` en `app.go`; db `DeleteEpisode(provider, animeID, episodeID string) (int, error)` en `internal/db/db.go`. Queda por implementar en T105.
+3. `BorrarProgresoEpisodio`: firma exacta `(provider, animeID, episodeID string) (int, error)` en `app.go`; db `DeleteEpisode(provider, animeID, episodeID string) (int, error)` en `internal/db/db.go`. **Implementado:** `DeleteEpisode` en T104 y el método del núcleo + Wails en T105 (valida los tres campos antes de tocar db).
 4. Condición de montaje de `BarraLateral` en estrecho: `$vista !== 'reproductor' && !$isNarrow` (`App.svelte:167`) — pendiente de confirmar en T107/T107a (ver §5).
 5. Foco del `<body>` desaparece con el cajón; confirmar que la pestaña Historial de escritorio no reintroduzca trampas de foco (T107a). **(inferencia)**
 

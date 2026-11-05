@@ -15,6 +15,7 @@
 - `### T37 — portabilidad del núcleo` → creado por **T37** (núcleo en `internal/app`, directorio de datos por parámetro).
 - `### T45 — app` → creado por **T45** (Home, favoritos, borrados de historial).
 - `### T46 — app` → creado por **T46** (`Nucleo.Retomar` y `Nucleo.SiguienteEpisodio`).
+- `### T105 — app` → creado por **T105** (filtro de «Continuar viendo», descartes por claves, historial completo y borrado de episodio; 4 métodos Wails nuevos).
 
 ---
 
@@ -284,3 +285,41 @@ Los 2 métodos delegan tal cual en el núcleo, con retorno `(valor, error)` como
 
 - Nuevos en `internal/app/retomar_test.go` (25, reutilizando `proveedorFalso`/`streamerFalso`/`nuevoEntorno`/`emisorFalso.esperar` sin modificarlos): `TestSiguienteDeMenorNumeroMayor` · `TestSiguienteDeToleraHuecos` (1,2,4 ⇒ siguiente de 2 es 4) · `TestSiguienteDeListaDesordenada` · `TestSiguienteDeUltimoNoTieneSiguiente` · `TestSiguienteDeListaVacia` · `TestSiguienteDeIgnoraPeliculas` · `TestEstaEnEmisionConEstadosReales` (true: `En emision`, `En emisión`, `  EN EMISIÓN `; false: `Concluido`, `Finalizado`, `Por estrenar`, `Próximamente`, `Desconocido`, vacío) · `TestDecidirRetomarResume` · `TestDecidirRetomarNext` · `TestDecidirRetomarCompletedSerieFinalizada` · `TestDecidirRetomarUpToDateEnEmision` · `TestDecidirRetomarPeliculaVistaEsCompleted` · `TestRetomarSinRegistroDevuelveErrSinHistorial` · `TestRetomarUsaCacheSinPeticionesNuevas` (entrada completa en caché ⇒ 0 llamadas al proveedor) · `TestRetomarSinCacheObtieneDetalleUnaVez` (1 sola llamada a `StreamAnimeDetails`) · `TestRetomarTomaElRegistroMasRecienteDelAnime` · `TestRetomarMismoSlugOtroProveedorNoInterfiere` · `TestSiguienteEpisodioEncuentraSiguiente` · `TestSiguienteEpisodioPeliculaNoTiene` · `TestSiguienteEpisodioProveedorDesconocido` · `TestEpisodiosCompletosEsperaALosLotes` (primera tanda 1,2; lotes 3,4 y 5 con `Done` desde goroutine ⇒ devuelve 5 episodios y **no** retorna antes del `Done`) · `TestEpisodiosCompletosNoDevuelveListaParcialSiElStreamFalla` (lote final `Done` con `Err` ⇒ error y 0 episodios) · `TestEpisodiosCompletosSinStreamerUsaLaListaSincrona` · `TestEpisodiosCompletosCtxCanceladoDevuelveError` (`errors.Is(err, context.Canceled)`) · `TestEpisodiosCompletosTiempoMaximo` (fake que nunca envía `Done`; `esperaMaximaEpisodios` reducida ⇒ error en español).
 - Verificación: `gofmt -l .` sin salida · `go vet ./...` y `go vet -tags integration ./...` limpios · `go build ./...` OK · `go test -race -count=3 ./internal/app/` en verde · `go test -race -count=1 ./...` en verde (**382 → 407** `--- PASS`; `internal/app`: **50 → 75**) · guardia `portabilidad_test.go` en verde · `go list -deps ./internal/app | grep wailsapp` sin resultados · `git diff frontend/` vacío · `git diff internal/app/nucleo.go` y `git diff --stat` de `app_test.go`/`app_nucleo_cache_test.go`/`app_nucleo_animeav1_test.go` vacíos.
+
+---
+
+### T105 — app
+
+Filtro de «Continuar viendo» (C2/C3/C4) y operaciones de descarte, historial completo y borrado de un episodio. Archivos: `internal/app/nucleo.go` (struct, `Arrancar`, `HistorialReciente`, `BorrarHistorialTodo`), `internal/app/continuar.go` (nuevo) y `internal/models/v12.go` (`ContinuarClave`). `internal/db` **no se toca**.
+
+#### Núcleo (`internal/app`)
+
+- `Nucleo` gana el campo **`descartados *db.Descartados`**, abierto en `Arrancar` con `db.OpenDescartados(n.rutaHistorial)` —el MISMO directorio que historial y favoritos— con el mismo manejo de error que ellos: si falla, `slog.Warn("la app sigue sin descartes de Continuar")` y la app sigue. No se cierra en `Cerrar` (`db.Descartados` no tiene `Close`).
+- `var ErrDescartadosNoDisponible = errors.New("Los descartes de Continuar no están disponibles")` — sentinel análogo a `ErrFavoritosNoDisponible`; lo devuelven `DescartarContinuarClaves`/`RestaurarContinuarClaves` con una lista NO vacía cuando `descartados` es nil.
+- `func (n *Nucleo) descartadosAbierto() *db.Descartados` — lectura bajo `n.mu`, como `favoritosAbierto`.
+- `func (n *Nucleo) HistorialReciente() ([]models.WatchProgress, error)` — **semántica cambiada**: es `db.LastPerAnime()` filtrado por el almacén de descartes. Una serie se conserva si no está descartada o si `UpdatedAt > dismissed_at` (**estricto**; `== 0` nunca reaparece). El filtro vive aquí, nunca en `db.LastPerAnime` (C3), y `Retomar` sigue leyendo `LastPerAnime` (C4). Almacén de descartes nil ⇒ resultado idéntico al de antes de T105 (C9). Sin almacén de historial ⇒ `ErrHistorialNoDisponible`; cerrado ⇒ lista vacía sin error. **Nunca nil.**
+- `func (n *Nucleo) DescartarContinuarClaves(claves []models.ContinuarClave) (int, error)` — traduce a `db.ClaveAnime` y delega en `db.DescartarClaves(claves, 0)` (el sello lo pone el reloj del almacén). Devuelve las claves NUEVAS. **No valida el proveedor contra el registro** (una serie puede venir de un proveedor retirado); db ignora vacías y deduplica. Lista vacía ⇒ `(0, nil)` sin tocar el almacén (incluso si es nil).
+- `func (n *Nucleo) RestaurarContinuarClaves(claves []models.ContinuarClave) (int, error)` — delega en `db.RestaurarClaves`; devuelve cuántas entradas quitó (el «Deshacer»). Mismas reglas de vacías/duplicadas/lista vacía.
+- `func (n *Nucleo) HistorialCompleto() ([]models.WatchProgress, error)` — `db.GetProgress("")`: **todos** los episodios (incluidas series descartadas), orden de primera guardada y copias. Sin almacén ⇒ `ErrHistorialNoDisponible`; cerrado ⇒ `db.ErrCerrado`.
+- `func (n *Nucleo) BorrarProgresoEpisodio(provider, animeID, episodeID string) (int, error)` — valida los tres con `TrimSpace` y no vacíos ANTES de tocar db (error en español que nombra los campos) y delega en `db.DeleteEpisode`. Sin almacén ⇒ `ErrHistorialNoDisponible`; cerrado ⇒ `db.ErrCerrado`.
+- `func (n *Nucleo) BorrarHistorialTodo() (int, error)` — **semántica ampliada (C7 revisado)**: tras `h.Clear()`, si el almacén de descartes no es nil llama a `Vaciar()`. Si `Clear` falla, no vacía; si `Vaciar` falla, devuelve el nº borrado del historial junto al error. `BorrarHistorialAnime`/`BorrarHistorialProveedor` **no** tocan los descartes.
+
+#### Wails (`app.go`) — 4 métodos nuevos → total 20 de negocio
+
+Todos delegan 1:1 y devuelven `(valor, error)`:
+
+- `func (a *App) GetHistorialCompleto() ([]models.WatchProgress, error)`
+- `func (a *App) DescartarContinuarClaves(claves []models.ContinuarClave) (int, error)`
+- `func (a *App) RestaurarContinuarClaves(claves []models.ContinuarClave) (int, error)`
+- `func (a *App) BorrarProgresoEpisodio(provider string, animeID string, episodeID string) (int, error)`
+
+`grep -n "^func (a \*App)" app.go` → **23 líneas** = 20 de negocio + 3 de ciclo de vida (`startup`, `shutdown`, `contexto`). `GetRecentProgress` conserva nombre y firma y ahora devuelve el Continuar filtrado. `frontend/wailsjs/**` **no se regeneró** (prohibido en T105): los bindings llegan en T106.
+
+#### Modelo (`internal/models`)
+
+- `type ContinuarClave struct { Provider string \`json:"provider"\`; AnimeID string \`json:"anime_id"\` }` — sin `omitempty`, sin imports del proyecto. Es la clave que arma el frontend; el sello vive en `db.DescartadoRegistro`.
+
+#### Tests
+
+- **8** `--- PASS` de primer nivel (más 8 subtests) en `internal/app/continuar_test.go`: `TestHistorialRecienteFiltraDescartadas` (6 subtests: sin descartes, oculta, reaparece con `>` estricto, mismo segundo, `updated_at == 0`, re-descarte) · `TestHistorialRecienteBordesSinDescartados` (almacén nil + historial cerrado) · `TestRetomarYSiguienteEpisodioConSerieDescartada` (C4) · `TestDescartarContinuarClavesLoteMixtoYDuplicadas` · `TestRestaurarContinuarClavesDeshaceSoloLasIndicadas` · `TestHistorialCompletoIncluyeDescartadasYFallaCerrado` · `TestBorrarProgresoEpisodio` · `TestBorrarHistorialTodoPurgaDescartados`.
+- Verificación: `gofmt -l .` sin salida · `go vet ./...` y `go vet -tags integration ./...` limpios · `go build ./...` OK · `go test -race -count=1 ./...` en verde (**458 → 466** `--- PASS`; `internal/app`: **76 → 84**) · guardia `portabilidad_test.go` en verde · `git diff --name-only -- frontend internal/db internal/scraper` vacío.

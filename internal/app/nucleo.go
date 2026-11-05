@@ -71,6 +71,12 @@ var ErrHomeNoDisponible = errors.New("El Home no está disponible para este prov
 // construyó sin directorio de datos (T45).
 var ErrFavoritosNoDisponible = errors.New("Los favoritos no están disponibles")
 
+// ErrDescartadosNoDisponible es lo que ven los métodos de descarte de
+// «Continuar viendo» (T105) cuando no hay almacén abierto: antes de arrancar,
+// si su apertura falló (el núcleo lo loguea y sigue) o si el núcleo se
+// construyó sin directorio de datos. Es el análogo de ErrFavoritosNoDisponible.
+var ErrDescartadosNoDisponible = errors.New("Los descartes de Continuar no están disponibles")
+
 // Emisor entrega un evento al frontend. En producción es un cierre sobre
 // runtime.EventsEmit con el contexto de startup; en tests, un doble que
 // graba. nil = no emitir (antes de arrancar o en pruebas sin UI).
@@ -159,6 +165,13 @@ type Nucleo struct {
 	// cierra en cerrar: db.Favorites no tiene Close (cada Add/Remove ya
 	// escribió a disco).
 	favoritos *db.Favorites
+	// descartados se abre en arrancar con db.OpenDescartados sobre el MISMO
+	// directorio que el historial y los favoritos (T105); nil mientras no
+	// abra (antes de arrancar, fallo de apertura o núcleo sin directorio de
+	// datos). Con nil, Continuar se comporta como antes de T105. Tampoco se
+	// cierra en cerrar: db.Descartados no tiene Close (cada operación ya
+	// escribió a disco).
+	descartados *db.Descartados
 
 	// muHome protege home: las secciones del Home por proveedor (T45). Es un
 	// caché PROPIO del núcleo con la misma clave (cache.Clave("home", p)) y
@@ -234,15 +247,17 @@ func NuevoNucleoPorDefecto(rutaHistorial string) *Nucleo {
 
 // arrancar prepara el núcleo para servir: instala el emisor de eventos, pone
 // a funcionar la limpieza de la caché local, abre el historial de
-// visualización (T22) y los favoritos (T42, en el MISMO directorio) y el
-// proxy a escuchar en 127.0.0.1 (sin Escuchar, Register devuelve las fuentes
-// sin registrar, T19). Se llama desde App.startup.
+// visualización (T22), los favoritos (T42) y los descartes de «Continuar
+// viendo» (T105) —los tres en el MISMO directorio— y el proxy a escuchar en
+// 127.0.0.1 (sin Escuchar, Register devuelve las fuentes sin registrar, T19).
+// Se llama desde App.startup.
 //
-// El historial y los favoritos son lo único cuyo fallo NO se devuelve: si no
-// se pueden abrir (sin permisos, ruta inexistente...) se loguea y la app sigue
-// viva sin ese almacén —guardar o leer progreso dará
-// ErrHistorialNoDisponible, y los favoritos darán ErrFavoritosNoDisponible—,
-// porque el proxy y la reproducción no dependen de ellos.
+// El historial, los favoritos y los descartes son lo único cuyo fallo NO se
+// devuelve: si no se pueden abrir (sin permisos, ruta inexistente...) se
+// loguea y la app sigue viva sin ese almacén —guardar o leer progreso dará
+// ErrHistorialNoDisponible, los favoritos ErrFavoritosNoDisponible y los
+// descartes ErrDescartadosNoDisponible—, porque el proxy y la reproducción no
+// dependen de ellos.
 func (n *Nucleo) Arrancar(emis Emisor) error {
 	n.mu.Lock()
 	n.emisor = emis
@@ -262,6 +277,13 @@ func (n *Nucleo) Arrancar(emis Emisor) error {
 	} else {
 		n.mu.Lock()
 		n.favoritos = favs
+		n.mu.Unlock()
+	}
+	if desc, err := db.OpenDescartados(n.rutaHistorial); err != nil {
+		slog.Warn("la app sigue sin descartes de Continuar", "err", err)
+	} else {
+		n.mu.Lock()
+		n.descartados = desc
 		n.mu.Unlock()
 	}
 
@@ -522,17 +544,26 @@ func (n *Nucleo) VerProgreso(animeID string) ([]models.WatchProgress, error) {
 }
 
 // HistorialReciente devuelve el ÚLTIMO registro de cada anime (LastPerAnime,
-// T41): es lo que pinta la barra lateral y el frontend lo filtra por
-// proveedor con el prefijo del episode_id (T34). Sin almacén abierto da
-// ErrHistorialNoDisponible; tras cerrar el almacén devuelve lista vacía sin
-// error (decisión de T41: db.LastPerAnime no admite error), y aquí no se
-// traduce en error.
+// T41) SIN las series descartadas de «Continuar viendo» (T105): es lo que
+// pintan la barra lateral y la fila móvil, y el frontend lo filtra por
+// proveedor con el prefijo del episode_id (T34).
+//
+// El filtro vive aquí, en el núcleo, y NUNCA en db.LastPerAnime (C3): Retomar
+// lee LastPerAnime directamente y sigue viendo las series descartadas (C4).
+// Una serie descartada reaparece solo si su updated_at es ESTRICTAMENTE mayor
+// que dismissed_at (C2): un guardado en el mismo segundo no la resucita y un
+// registro antiguo sin fecha (updated_at == 0) nunca reaparece. Sin almacén de
+// descartes, el resultado es el mismo de antes de T105.
+//
+// Sin almacén de historial da ErrHistorialNoDisponible; tras cerrarlo devuelve
+// lista vacía sin error (decisión de T41: db.LastPerAnime no admite error).
+// Nunca es nil.
 func (n *Nucleo) HistorialReciente() ([]models.WatchProgress, error) {
 	h := n.historialAbierto()
 	if h == nil {
 		return nil, ErrHistorialNoDisponible
 	}
-	return h.LastPerAnime(), nil
+	return filtrarContinuar(h.LastPerAnime(), n.descartadosAbierto()), nil
 }
 
 // BorrarHistorialAnime borra TODOS los episodios guardados de un anime y
@@ -569,13 +600,27 @@ func (n *Nucleo) BorrarHistorialProveedor(proveedor string) (int, error) {
 }
 
 // BorrarHistorialTodo vacía el historial entero y devuelve el nº de
-// registros eliminados (el frontend pide doble confirmación antes).
+// registros eliminados (el frontend pide doble confirmación antes). Además
+// purga el almacén de descartes (C7 revisado, T105): tras un «borrar todo» no
+// deben quedar entradas huérfanas que oculten series futuras. Si Clear falla
+// no se vacía nada; si Vaciar falla se devuelve el nº ya borrado del historial
+// junto al error. El borrado de una serie o de un proveedor NO toca los
+// descartes (C7): así el Deshacer del borrado real sigue siendo correcto.
 func (n *Nucleo) BorrarHistorialTodo() (int, error) {
 	h := n.historialAbierto()
 	if h == nil {
 		return 0, ErrHistorialNoDisponible
 	}
-	return h.Clear()
+	borrados, err := h.Clear()
+	if err != nil {
+		return borrados, err
+	}
+	if d := n.descartadosAbierto(); d != nil {
+		if _, err := d.Vaciar(); err != nil {
+			return borrados, err
+		}
+	}
+	return borrados, nil
 }
 
 // historialAbierto devuelve el almacén bajo el mutex del núcleo. Es nil

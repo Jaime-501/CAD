@@ -185,9 +185,32 @@ func (a *App) IsFavorite(provider string, animeID string) (bool, error) {
 }
 
 // GetRecentProgress devuelve el último registro de cada anime (lo que pinta
-// la barra lateral): ordenado por recencia, un entry por proveedor+anime.
+// «Continuar viendo»): ordenado por recencia, un entry por proveedor+anime y
+// SIN las series descartadas (T105), salvo que tengan progreso nuevo.
 func (a *App) GetRecentProgress() ([]models.WatchProgress, error) {
 	return a.core.HistorialReciente()
+}
+
+// GetHistorialCompleto devuelve TODOS los episodios guardados, incluidas las
+// series descartadas de «Continuar viendo» (T105): es la fuente de la vista
+// Historial, que agrupa por serie. Sin almacén abierto falla con
+// ErrHistorialNoDisponible y tras el shutdown con db.ErrCerrado.
+func (a *App) GetHistorialCompleto() ([]models.WatchProgress, error) {
+	return a.core.HistorialCompleto()
+}
+
+// DescartarContinuarClaves quita de «Continuar viendo» las series indicadas
+// (T105) y devuelve cuántas claves eran nuevas. Es la única operación de
+// descarte: el frontend compone la lista (una serie, un proveedor o todo).
+// Sin almacén de descartes falla con ErrDescartadosNoDisponible.
+func (a *App) DescartarContinuarClaves(claves []models.ContinuarClave) (int, error) {
+	return a.core.DescartarContinuarClaves(claves)
+}
+
+// RestaurarContinuarClaves deshace un descarte de «Continuar viendo» (T105):
+// quita las entradas indicadas y devuelve cuántas había.
+func (a *App) RestaurarContinuarClaves(claves []models.ContinuarClave) (int, error) {
+	return a.core.RestaurarContinuarClaves(claves)
 }
 
 // ResumeAnime resuelve el clic de "Retomar" sobre una tarjeta del historial
@@ -206,6 +229,13 @@ func (a *App) ResumeAnime(provider string, animeID string) (models.ResumeInfo, e
 // oculta el botón "Siguiente").
 func (a *App) GetNextEpisode(provider string, animeID string, episodeID string) (models.NextEpisode, error) {
 	return a.core.SiguienteEpisodio(a.contexto(), provider, animeID, episodeID)
+}
+
+// BorrarProgresoEpisodio borra un episodio concreto del historial (T105) y
+// devuelve cuántos registros quitó (0 si no estaba). Es el borrado real de la
+// vista Historial; no toca los descartes de «Continuar viendo».
+func (a *App) BorrarProgresoEpisodio(provider string, animeID string, episodeID string) (int, error) {
+	return a.core.BorrarProgresoEpisodio(provider, animeID, episodeID)
 }
 
 // DeleteProgressAnime borra todo el progreso guardado de un anime y

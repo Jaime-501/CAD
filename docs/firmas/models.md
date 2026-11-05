@@ -11,6 +11,7 @@
 - `### T33 — internal/models (VideoSource.Language)` → creado por **T33** (idioma estructurado de una fuente; `models.go`).
 - `### T40 — models` → creado por **T40** (progreso ampliado, `Favorite`, `HomeSection`, `ResumeInfo`, `NextEpisode`; `models.go` + `v12.go`).
 - `### T101 — models` → creado por **T101** (`Anime.Type`, `NormalizeType`; `models.go` + `tipo.go`).
+- `### T105 — models` → creado por **T105** (`ContinuarClave` para descartar/restaurar «Continuar viendo»; `v12.go`).
 
 ---
 
@@ -69,3 +70,11 @@ Modelos de la v1.2 (home, historial lateral, favoritos y "retomar"). Sin lógica
 - Listados rellenados sin peticiones extra: JKAnime búsqueda (`li.anime`), Home emisión (`directorioItem.Tipo`, respaldo `Type`), Home recientes (badge de tipo por clase `TV|ONA|OVA|Movie`, texto visible primero y clase de respaldo); AnimeAV1 búsqueda y Home emisión (`results[].category.slug`), Home recientes (`latestMedia[].category.name`, porque el fixture trae `{id,name}` **sin `slug`**).
 - Tests: `TestNormalizeType` (tabla) y `TestAnimeIdaYVuelta` actualizado al JSON exacto de 5 claves; recuentos exactos por tipo en búsqueda y Home de ambos proveedores y `TestDetalleTiposDeLosNueveFixtures`.
 - **`frontend/wailsjs/go/models.ts` queda desactualizado hasta T102**: `Anime` aún no lleva `type` en TS (no se regeneraron bindings).
+
+### T105 — models
+
+Clave de descarte de «Continuar viendo» (la arma el frontend y la consume `internal/app`). Único cambio de `internal/models` en T105; archivo `v12.go`.
+
+- `type ContinuarClave struct { Provider string \`json:"provider"\`; AnimeID string \`json:"anime_id"\` }` — **sin `omitempty`** y **sin imports** (`v12.go` no importa nada del proyecto). No lleva sello: el `dismissed_at` lo pone el almacén de `internal/db` (`DescartarClaves(claves, dismissedAt)`), y `internal/app` la traduce a `db.ClaveAnime`.
+- Campos en ese orden → el JSON y el modelo TS que genere Wails (T106) quedan con `provider` y `anime_id`, ambos obligatorios.
+- Sin tests propios: los tests de `internal/app/continuar_test.go` la construyen y delegan en el almacén, pero **no** comprueban sus tags JSON (el JSON de Wails no se ejerce en Go). `frontend/wailsjs/**` **no se regeneró** en T105; los bindings llegan en T106.
