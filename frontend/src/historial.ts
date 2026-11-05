@@ -7,11 +7,15 @@
  */
 import { writable, type Writable } from 'svelte/store';
 import {
+  borrarProgresoEpisodio,
   clearProgress,
   deleteProgressAnime,
   deleteProviderProgress,
+  descartarContinuarClaves,
+  getHistorialCompleto,
   getProgress,
   getRecentProgress,
+  restaurarContinuarClaves,
   saveProgress,
   type models,
 } from './api';
@@ -213,5 +217,153 @@ export async function borrarTodo(): Promise<void> {
   } catch (e) {
     console.warn('[historial] no se pudo borrar todo el historial:', String(e));
     mostrarToast('No se pudo borrar el historial');
+  }
+}
+
+/** Clave (proveedor, anime_id) de un registro de progreso, para descarte. */
+export function claveDe(p: models.WatchProgress): models.ContinuarClave {
+  return { provider: proveedorDe(p), anime_id: p.anime_id };
+}
+
+/**
+ * Descarta en «Continuar viendo» los registros indicados: compone las claves,
+ * llama al backend, recarga con `cargarHistorial()` y muestra un toast con
+ * «Deshacer». El Deshacer llama a `restaurarContinuarClaves` con exactamente
+ * las claves de esa acción y recarga. Fallo del backend → toast de error y la
+ * lista no cambia. Lista vacía → no llama al backend.
+ */
+export async function descartarContinuar(registros: models.WatchProgress[]): Promise<void> {
+  if (registros.length === 0) return;
+  const claves = registros.map((r) => claveDe(r));
+  try {
+    await descartarContinuarClaves(claves);
+    await cargarHistorial();
+    mostrarToast(`Descartados ${registros.length} de «Continuar viendo»`, {
+      accion: {
+        etiqueta: 'Deshacer',
+        fn: async () => {
+          try {
+            await restaurarContinuarClaves(claves);
+            await cargarHistorial();
+            cerrarToast();
+          } catch (e) {
+            console.warn('[historial] no se pudo deshacer el descarte:', String(e));
+            mostrarToast('No se pudo deshacer el descarte');
+          }
+        },
+      },
+    });
+  } catch (e) {
+    console.warn('[historial] no se pudo descartar:', String(e));
+    mostrarToast('No se pudo descartar');
+  }
+}
+
+/** Historial completo: todos los episodios, sin filtrar descartes. */
+export const historialCompleto: Writable<models.WatchProgress[]> = writable([]);
+export const historialCompletoEstado: Writable<'idle' | 'loading' | 'ready' | 'error'> =
+  writable('idle');
+
+/**
+ * Carga el historial completo (todos los episodios). A diferencia de
+ * `cargarHistorial`, un error **no** se disfraza de vacío: queda en `error`.
+ */
+export async function cargarHistorialCompleto(): Promise<void> {
+  historialCompletoEstado.set('loading');
+  try {
+    const items = await getHistorialCompleto();
+    historialCompleto.set(items ?? []);
+    historialCompletoEstado.set('ready');
+  } catch (e) {
+    console.warn('[historial] no se pudo cargar el historial completo:', String(e));
+    historialCompletoEstado.set('error');
+  }
+}
+
+export interface SerieHistorial {
+  provider: string;
+  nombre: string;
+  anime_id: string;
+  clave: string;
+  items: models.WatchProgress[];
+  updated_at: number;
+}
+
+/**
+ * Agrupa registros por serie (proveedor + slug) con sus episodios anidados.
+ * Series por recencia (`updated_at` máximo, desc); episodios por número desc.
+ * Tolera `updated_at == 0` y registros antiguos sin `provider` (usa
+ * `proveedorDe`). Función pura.
+ */
+export function agruparPorSerie(registros: models.WatchProgress[]): SerieHistorial[] {
+  const porSerie = new Map<
+    string,
+    { provider: string; anime_id: string; items: models.WatchProgress[]; updated_at: number }
+  >();
+  for (const r of registros ?? []) {
+    const provider = proveedorDe(r);
+    const animeID = r.anime_id;
+    const clave = `${provider}:${animeID}`;
+    const entrada = porSerie.get(clave);
+    if (entrada) {
+      entrada.items.push(r);
+      if (r.updated_at > entrada.updated_at) entrada.updated_at = r.updated_at;
+    } else {
+      porSerie.set(clave, { provider, anime_id: animeID, items: [r], updated_at: r.updated_at });
+    }
+  }
+  const series: SerieHistorial[] = [];
+  for (const [clave, entrada] of porSerie) {
+    const items = [...entrada.items].sort(
+      (a, b) =>
+        b.episode_number - a.episode_number ||
+        (b.episode_id ?? '').localeCompare(a.episode_id ?? '')
+    );
+    series.push({
+      provider: entrada.provider,
+      nombre: tituloVisible(entrada.items[0]),
+      anime_id: entrada.anime_id,
+      clave,
+      items,
+      updated_at: entrada.updated_at,
+    });
+  }
+  series.sort(
+    (a, b) => b.updated_at - a.updated_at || a.clave.localeCompare(b.clave)
+  );
+  return series;
+}
+
+/**
+ * Borra un episodio del historial (`borrarProgresoEpisodio`), recarga el
+ * historial completo y Continuar, y ofrece «Deshacer» que re-guarda ese
+ * registro con `saveProgress` (patrón de `deshacerBorrado`).
+ */
+export async function borrarEpisodio(registro: models.WatchProgress): Promise<void> {
+  const { provider, anime_id, episode_id } = registro;
+  if (!provider || !anime_id || !episode_id) return;
+  try {
+    const borrados = await borrarProgresoEpisodio(provider, anime_id, episode_id);
+    if (borrados === 0) return;
+    await cargarHistorialCompleto();
+    await cargarHistorial();
+    mostrarToast('Episodio borrado del historial', {
+      accion: {
+        etiqueta: 'Deshacer',
+        fn: async () => {
+          const guardado = await saveProgress(registro);
+          if (!guardado) {
+            mostrarToast('No se pudo deshacer el borrado');
+            return;
+          }
+          await cargarHistorialCompleto();
+          await cargarHistorial();
+          cerrarToast();
+        },
+      },
+    });
+  } catch (e) {
+    console.warn('[historial] no se pudo borrar el episodio:', String(e));
+    mostrarToast('No se pudo borrar el episodio');
   }
 }

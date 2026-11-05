@@ -6,6 +6,10 @@ export function AddFavorite(arg1) {
   return window['go']['main']['App']['AddFavorite'](arg1);
 }
 
+export function BorrarProgresoEpisodio(arg1, arg2, arg3) {
+  return window['go']['main']['App']['BorrarProgresoEpisodio'](arg1, arg2, arg3);
+}
+
 export function ClearProgress() {
   return window['go']['main']['App']['ClearProgress']();
 }
@@ -18,8 +22,16 @@ export function DeleteProviderProgress(arg1) {
   return window['go']['main']['App']['DeleteProviderProgress'](arg1);
 }
 
+export function DescartarContinuarClaves(arg1) {
+  return window['go']['main']['App']['DescartarContinuarClaves'](arg1);
+}
+
 export function GetAnimeDetails(arg1, arg2) {
   return window['go']['main']['App']['GetAnimeDetails'](arg1, arg2);
+}
+
+export function GetHistorialCompleto() {
+  return window['go']['main']['App']['GetHistorialCompleto']();
 }
 
 export function GetHomeSection(arg1, arg2) {
@@ -52,6 +64,10 @@ export function ListFavorites() {
 
 export function RemoveFavorite(arg1, arg2) {
   return window['go']['main']['App']['RemoveFavorite'](arg1, arg2);
+}
+
+export function RestaurarContinuarClaves(arg1) {
+  return window['go']['main']['App']['RestaurarContinuarClaves'](arg1);
 }
 
 export function ResumeAnime(arg1, arg2) {

@@ -85,6 +85,20 @@ export namespace models {
 	        this.total_episodes = source["total_episodes"];
 	    }
 	}
+	export class ContinuarClave {
+	    provider: string;
+	    anime_id: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ContinuarClave(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.provider = source["provider"];
+	        this.anime_id = source["anime_id"];
+	    }
+	}
 	export class Episode {
 	    id: string;
 	    number: number;
