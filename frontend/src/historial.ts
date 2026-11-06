@@ -20,6 +20,7 @@ import {
   type models,
 } from './api';
 import { cerrarToast, mostrarToast } from './toasts';
+import type { SeleccionAnime } from './views';
 
 export const historial: Writable<models.WatchProgress[]> = writable([]);
 export const historialEstado: Writable<'idle' | 'loading' | 'ready' | 'error'> =
@@ -154,9 +155,16 @@ export async function borrarAnime(provider: string, animeID: string): Promise<vo
     if (registros.length === 0) return;
     await deleteProgressAnime(provider, animeID);
     await cargarHistorial();
+    await cargarHistorialCompleto();
     const titulo = tituloVisible(registros[0]);
     mostrarToast(`Historial de “${titulo}” borrado`, {
-      accion: { etiqueta: 'Deshacer', fn: () => void deshacerBorrado(registros) },
+      accion: {
+        etiqueta: 'Deshacer',
+        fn: async () => {
+          await deshacerBorrado(registros);
+          await cargarHistorialCompleto();
+        },
+      },
     });
   } catch (e) {
     console.warn('[historial] no se pudo borrar el anime:', String(e));
@@ -196,8 +204,15 @@ export async function borrarProveedor(provider: string, nombre: string): Promise
     if (registros.length === 0) return;
     await deleteProviderProgress(provider);
     await cargarHistorial();
+    await cargarHistorialCompleto();
     mostrarToast(`Historial de ${nombre} borrado (${registros.length})`, {
-      accion: { etiqueta: 'Deshacer', fn: () => void deshacerBorrado(registros) },
+      accion: {
+        etiqueta: 'Deshacer',
+        fn: async () => {
+          await deshacerBorrado(registros);
+          await cargarHistorialCompleto();
+        },
+      },
     });
   } catch (e) {
     console.warn('[historial] no se pudo borrar el historial del proveedor:', String(e));
@@ -213,6 +228,7 @@ export async function borrarTodo(): Promise<void> {
   try {
     await clearProgress();
     await cargarHistorial();
+    await cargarHistorialCompleto();
     mostrarToast('Historial borrado');
   } catch (e) {
     console.warn('[historial] no se pudo borrar todo el historial:', String(e));
@@ -223,6 +239,22 @@ export async function borrarTodo(): Promise<void> {
 /** Clave (proveedor, anime_id) de un registro de progreso, para descarte. */
 export function claveDe(p: models.WatchProgress): models.ContinuarClave {
   return { provider: proveedorDe(p), anime_id: p.anime_id };
+}
+
+/**
+ * Selección de navegación para abrir directamente un episodio del historial
+ * (T107) con la misma forma que usa `VistaDetalle.abrirEpisodio`:
+ * proveedor, slug, título visible y episodio. `episodeNumber` solo se publica
+ * si es mayor que 0 para no pintar «Ep. 0» en el reproductor.
+ */
+export function seleccionDeEpisodio(p: models.WatchProgress): SeleccionAnime {
+  return {
+    provider: proveedorDe(p),
+    animeID: p.anime_id,
+    title: tituloVisible(p),
+    episodeID: p.episode_id,
+    episodeNumber: p.episode_number > 0 ? p.episode_number : undefined,
+  };
 }
 
 /**

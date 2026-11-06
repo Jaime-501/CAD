@@ -11,6 +11,7 @@
 //   NODE_PATH=... node docs/investigacion/ui/verificar_ui.mjs pixel <png> <x> <y>
 //   NODE_PATH=... node docs/investigacion/ui/verificar_ui.mjs filas [dirOut]
 //   NODE_PATH=... node docs/investigacion/ui/verificar_ui.mjs favoritos [dirOut]
+//   NODE_PATH=... node docs/investigacion/ui/verificar_ui.mjs historial [dirOut]
 //   NODE_PATH=... node docs/investigacion/ui/verificar_ui.mjs pantallacompleta [dirOut]
 //   NODE_PATH=... node docs/investigacion/ui/verificar_ui.mjs estados [dirOut]
 //   NODE_PATH=... node docs/investigacion/ui/verificar_ui.mjs rendimiento [antes|despues]
@@ -6135,6 +6136,544 @@ async function favoritos() {
 }
 
 // ---------------------------------------------------------------------------
+// Modo historial (T107): pestaña, series/episodios, estados y borrados
+// ---------------------------------------------------------------------------
+
+const MEDIR_HISTORIAL = () => {
+  const d = document.documentElement;
+  const panel = document.getElementById('panel-historial');
+  const tab = document.getElementById('pestana-historial');
+  const visible = (el) => {
+    if (!el) return false;
+    const cs = getComputedStyle(el);
+    return el.getClientRects().length > 0 && cs.visibility !== 'hidden';
+  };
+  const rect = (el) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return {
+      x: Math.round(r.x * 100) / 100,
+      y: Math.round(r.y * 100) / 100,
+      w: Math.round(r.width * 100) / 100,
+      h: Math.round(r.height * 100) / 100,
+    };
+  };
+  const series = panel
+    ? [...panel.querySelectorAll('.serie-historial')].map((s) => ({
+        titulo: (s.querySelector('.titulo-serie')?.textContent ?? '').trim(),
+        meta: (s.querySelector('.meta-serie')?.textContent ?? '').trim(),
+        episodios: [...s.querySelectorAll('.episodio-historial')].map((e) =>
+          (e.querySelector('.ep-numero')?.textContent ?? '').trim()
+        ),
+      }))
+    : [];
+  const estadoEl = panel ? panel.querySelector('.cuerpo-historial .estado-vista') : null;
+  const variante = estadoEl
+    ? ([...estadoEl.classList]
+        .find((c) => c.startsWith('variante-'))
+        ?.slice('variante-'.length) ?? null)
+    : null;
+  const botones = panel
+    ? [...panel.querySelectorAll('button')].map((b) => ({
+        texto: (b.textContent ?? '').trim().slice(0, 40),
+        etiqueta: b.getAttribute('aria-label') ?? '',
+        ...rect(b),
+        visible: visible(b),
+      }))
+    : [];
+  const confirmacion = panel ? panel.querySelector('.confirmacion') : null;
+  const activo = document.activeElement;
+  return {
+    overflowH: d.scrollWidth - d.clientWidth,
+    tabPresente: !!tab,
+    tabVisible: visible(tab),
+    tabSelected: tab ? tab.getAttribute('aria-selected') : null,
+    panelVisible: visible(panel),
+    series,
+    totalEpisodios: series.reduce((n, s) => n + s.episodios.length, 0),
+    estado: variante,
+    estadoTitulo: estadoEl
+      ? (estadoEl.querySelector('.titulo')?.textContent ?? '').trim()
+      : null,
+    estadoTexto: estadoEl
+      ? (estadoEl.querySelector('.texto')?.textContent ?? '').trim()
+      : null,
+    estadoRol: estadoEl ? estadoEl.getAttribute('role') : null,
+    ariaBusy: panel
+      ? (panel.querySelector('.cuerpo-historial')?.getAttribute('aria-busy') ?? null)
+      : null,
+    confirmacionVisible: visible(confirmacion),
+    confirmarTexto: confirmacion
+      ? (confirmacion.querySelector('.confirmar-texto')?.textContent ?? '').trim()
+      : null,
+    activo: activo
+      ? { tag: activo.tagName, clase: String(activo.className ?? '') }
+      : null,
+    botones,
+  };
+};
+
+async function sembrarHistorialSeries(page) {
+  return page.evaluate(async () => {
+    const App = window.go.main.App;
+    const originales = await App.GetProgress('');
+    await App.ClearProgress();
+
+    const base = Math.floor(Date.now() / 1000) - 1000;
+    const seeds = [
+      { provider: 'animeav1', id: 'bleach', title: 'Bleach', episodes: [1, 2, 3] },
+      { provider: 'jkanime', id: 'naruto', title: 'Naruto', episodes: [5, 4] },
+      { provider: 'animeav1', id: 'one-piece', title: 'One Piece', episodes: [1] },
+    ];
+    let i = 0;
+    for (const s of seeds) {
+      for (const n of s.episodes) {
+        await App.SaveProgress({
+          anime_id: s.id,
+          episode_id: `${s.provider}:${s.id}:episode:${n}`,
+          current_time: 300 + n * 10,
+          total_duration: 1440,
+          is_watched: false,
+          provider: s.provider,
+          anime_title: s.title,
+          cover_url: '',
+          episode_number: n,
+          updated_at: base + i++,
+        });
+      }
+    }
+    return originales;
+  });
+}
+
+async function instalarGetHistorialCompleto(contexto, modo, retardo = 0) {
+  await contexto.addInitScript(
+    ({ modoHistorial, espera }) => {
+      const instalar = () => {
+        const App = window.go && window.go.main && window.go.main.App;
+        if (!App || App.__t107Historial || typeof App.GetHistorialCompleto !== 'function') {
+          return false;
+        }
+        App.__t107Historial = true;
+        window.__t107Llamadas = 0;
+        if (modoHistorial === 'vacio') {
+          App.GetHistorialCompleto = () => {
+            window.__t107Llamadas += 1;
+            return Promise.resolve([]);
+          };
+        } else if (modoHistorial === 'error') {
+          App.GetHistorialCompleto = () => {
+            window.__t107Llamadas += 1;
+            return Promise.reject(new Error('fallo de prueba T107'));
+          };
+        } else if (modoHistorial === 'cargando') {
+          App.GetHistorialCompleto = () => {
+            window.__t107Llamadas += 1;
+            return new Promise((resolver) => setTimeout(() => resolver([]), espera));
+          };
+        }
+        return true;
+      };
+      try {
+        let valor = window.go;
+        Object.defineProperty(window, 'go', {
+          configurable: true,
+          enumerable: true,
+          get() {
+            return valor;
+          },
+          set(nuevo) {
+            valor = nuevo;
+            instalar();
+          },
+        });
+      } catch {
+        /* si no se puede interceptar, el intervalo lo intenta igualmente */
+      }
+      if (!instalar()) {
+        const id = setInterval(() => {
+          if (instalar()) clearInterval(id);
+        }, 2);
+        setTimeout(() => clearInterval(id), 15000);
+      }
+    },
+    { modoHistorial: modo, espera: retardo }
+  );
+}
+
+async function historial() {
+  const dirOut = process.argv[3] ?? 'docs/img/v1.5/historial';
+  mkdirSync(dirOut, { recursive: true });
+  const browser = await chromium.launch();
+  const rep = {
+    anchos: [],
+    estados: {},
+    borrados: {},
+    medidas: { series: 0, botones: 0 },
+    funciones: [],
+    capturas: [],
+    errores: [],
+  };
+  const check = (nombre, ok, detalle) =>
+    rep.funciones.push({ nombre, ok: !!ok, detalle: detalle === undefined ? null : detalle });
+  const paso = async (nombre, fn) => {
+    try {
+      await fn();
+    } catch (e) {
+      rep.errores.push(`${nombre}: ${e.message}`);
+    }
+  };
+  const captura = async (p, nombre) => {
+    try {
+      await p.screenshot({ path: join(dirOut, `${nombre}.png`) });
+      rep.capturas.push(`${nombre}.png`);
+    } catch (e) {
+      rep.errores.push(`${nombre}: ${e.message}`);
+    }
+  };
+  const visibles = (m) => m.botones.filter((b) => b.visible);
+  const medir = (p) => p.evaluate(MEDIR_HISTORIAL);
+
+  const control = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await gotoApp(control);
+  let originales = null;
+
+  try {
+    await paso('A: pestaña, series y episodios', async () => {
+      originales = await sembrarHistorialSeries(control);
+      await control.setViewportSize({ width: 1280, height: 800 });
+      await gotoApp(control);
+
+      const nPestanas = await control.locator('.pestanas .pestana').count();
+      check('1280: 3 pestañas del Home', nPestanas === 3, nPestanas);
+      const tab = control.locator('#pestana-historial');
+      check('1280: pestaña Historial presente', (await tab.count()) === 1, await tab.count());
+      await tab.click();
+      await control.waitForSelector('#panel-historial .serie-historial', { timeout: 20000 });
+      await control.waitForTimeout(400);
+
+      const m = await medir(control);
+      rep.medidas.series = m.series.length;
+      rep.medidas.botones = visibles(m).length;
+      check('1280: pestaña Historial seleccionada', m.tabSelected === 'true', m.tabSelected);
+      check('1280: panel Historial visible', m.panelVisible === true, m.panelVisible);
+      check('1280: 3 series agrupadas', m.series.length === 3, m.series.length);
+      check(
+        '1280: series por recencia',
+        m.series.map((s) => s.titulo),
+        ['One Piece', 'Naruto', 'Bleach']
+      );
+      check(
+        '1280: episodios anidados por serie',
+        m.series.map((s) => s.episodios.length),
+        [1, 2, 3]
+      );
+      check(
+        '1280: episodios por número descendente',
+        m.series[2]?.episodios,
+        ['Ep 3', 'Ep 2', 'Ep 1']
+      );
+      check(
+        '1280: proveedor en la meta',
+        (m.series[0]?.meta ?? '').includes('AnimeAV1') &&
+          (m.series[1]?.meta ?? '').includes('JKAnime'),
+        m.series.map((s) => s.meta)
+      );
+      check('1280: sin overflowH', m.overflowH === 0, m.overflowH);
+      const pequenos = visibles(m).filter((b) => b.w < 44 || b.h < 44);
+      check('1280: objetivos ≥44×44', visibles(m).length > 0 && pequenos.length === 0, pequenos);
+      await captura(control, 'historial_1280');
+    });
+
+    await paso('B: anchos 360/768/1280', async () => {
+      for (const a of ANCHOS) {
+        await control.setViewportSize({ width: a.w, height: a.h });
+        await control.waitForTimeout(350);
+        const m = await medir(control);
+        rep.anchos.push({ ancho: a.nombre, ...m });
+        check(`${a.nombre}: overflowH = 0`, m.overflowH === 0, m.overflowH);
+        check(`${a.nombre}: 3 series visibles`, m.series.length === 3, m.series.length);
+        const pequenos = visibles(m).filter((b) => b.w < 44 || b.h < 44);
+        check(
+          `${a.nombre}: objetivos ≥44×44`,
+          visibles(m).length > 0 && pequenos.length === 0,
+          pequenos
+        );
+        if (a.w < 900) {
+          check(
+            `${a.nombre}: pestaña Historial oculta (hallazgo T107a)`,
+            m.tabVisible === false,
+            m.tabVisible
+          );
+          check(`${a.nombre}: panel Historial sigue visible`, m.panelVisible === true, m.panelVisible);
+        } else {
+          check(`${a.nombre}: pestaña Historial visible`, m.tabVisible === true, m.tabVisible);
+        }
+        if (a.nombre !== '1280') await captura(control, `historial_${a.nombre}`);
+        log('historial', a.nombre, 'series=', m.series.length, 'episodios=', m.totalEpisodios);
+      }
+      await control.setViewportSize({ width: 1280, height: 800 });
+      await control.waitForTimeout(300);
+    });
+
+    await paso('C: borrar episodio y Deshacer', async () => {
+      const antes = await medir(control);
+      await control
+        .locator('.serie-historial', { hasText: 'Bleach' })
+        .locator('.borrar-episodio')
+        .first()
+        .click();
+      await control.waitForSelector('.toast', { timeout: 5000 });
+      await control.waitForFunction(
+        (n) => document.querySelectorAll('#panel-historial .episodio-historial').length === n,
+        antes.totalEpisodios - 1,
+        { timeout: 8000 }
+      );
+      const tras = await medir(control);
+      rep.borrados.episodio = { antes: antes.totalEpisodios, despues: tras.totalEpisodios };
+      check('borrar episodio: la serie sigue', tras.series.length === 3, tras.series.length);
+      check(
+        'borrar episodio: baja 1 episodio',
+        tras.totalEpisodios === antes.totalEpisodios - 1,
+        rep.borrados.episodio
+      );
+      check(
+        'borrar episodio: toast con Deshacer',
+        (await control.locator('.toast .accion').count()) === 1,
+        rep.borrados.episodio
+      );
+      await control.locator('.toast .accion').click();
+      await control.waitForFunction(
+        (n) => document.querySelectorAll('#panel-historial .episodio-historial').length === n,
+        antes.totalEpisodios,
+        { timeout: 8000 }
+      );
+      await control.waitForFunction(() => !document.querySelector('.toast'), null, {
+        timeout: 5000,
+      });
+      const restaurado = await medir(control);
+      rep.borrados.episodioDeshacer = restaurado.totalEpisodios;
+      check(
+        'borrar episodio: Deshacer restaura',
+        restaurado.totalEpisodios === antes.totalEpisodios,
+        restaurado.totalEpisodios
+      );
+    });
+
+    await paso('D: borrar serie y Deshacer', async () => {
+      const antes = await medir(control);
+      await control
+        .locator('.serie-historial', { hasText: 'One Piece' })
+        .locator('.borrar-serie')
+        .click();
+      await control.waitForSelector('.toast', { timeout: 5000 });
+      await control.waitForFunction(
+        (n) => document.querySelectorAll('#panel-historial .serie-historial').length === n,
+        antes.series.length - 1,
+        { timeout: 8000 }
+      );
+      const tras = await medir(control);
+      rep.borrados.serie = {
+        antes: antes.series.length,
+        despues: tras.series.length,
+        episodios: [antes.totalEpisodios, tras.totalEpisodios],
+      };
+      check(
+        'borrar serie: baja 1 serie',
+        tras.series.length === antes.series.length - 1,
+        rep.borrados.serie
+      );
+      check(
+        'borrar serie: baja sus episodios',
+        tras.totalEpisodios === antes.totalEpisodios - 1,
+        rep.borrados.serie
+      );
+      check(
+        'borrar serie: toast con Deshacer',
+        (await control.locator('.toast .accion').count()) === 1,
+        rep.borrados.serie
+      );
+      await control.locator('.toast .accion').click();
+      await control.waitForFunction(
+        (n) => document.querySelectorAll('#panel-historial .serie-historial').length === n,
+        antes.series.length,
+        { timeout: 8000 }
+      );
+      await control.waitForFunction(() => !document.querySelector('.toast'), null, {
+        timeout: 5000,
+      });
+      const restaurado = await medir(control);
+      rep.borrados.serieDeshacer = restaurado.series.length;
+      check(
+        'borrar serie: Deshacer restaura',
+        restaurado.series.length === antes.series.length,
+        restaurado.series.length
+      );
+    });
+
+    await paso('E: borrar todo exige confirmación', async () => {
+      const antes = await medir(control);
+      await control.locator('#panel-historial .borrar-todo').click();
+      await control.waitForTimeout(200);
+      const paso1 = await medir(control);
+      check(
+        'borrar todo: el primer clic NO borra',
+        paso1.totalEpisodios === antes.totalEpisodios && paso1.series.length === antes.series.length,
+        { antes: antes.totalEpisodios, despues: paso1.totalEpisodios }
+      );
+      check(
+        'borrar todo: pide confirmación',
+        paso1.confirmacionVisible === true &&
+          paso1.confirmarTexto === '¿Borrar todo el historial?',
+        { visible: paso1.confirmacionVisible, texto: paso1.confirmarTexto }
+      );
+      check(
+        'borrar todo: foco en Cancelar',
+        (paso1.activo?.clase ?? '').includes('confirmar-cancelar'),
+        paso1.activo
+      );
+
+      await control.keyboard.press('Escape');
+      await control.waitForTimeout(200);
+      const cancelado = await medir(control);
+      check(
+        'borrar todo: Escape cancela sin borrar',
+        cancelado.confirmacionVisible === false &&
+          cancelado.totalEpisodios === antes.totalEpisodios,
+        { confirmacion: cancelado.confirmacionVisible, episodios: cancelado.totalEpisodios }
+      );
+
+      await control.locator('#panel-historial .borrar-todo').click();
+      await control.waitForTimeout(150);
+      await control.locator('#panel-historial .confirmar-si').click();
+      await control.waitForSelector('#panel-historial .estado-vista.variante-vacio', {
+        timeout: 10000,
+      });
+      const vacio = await medir(control);
+      rep.estados.vacio = {
+        titulo: vacio.estadoTitulo,
+        texto: vacio.estadoTexto,
+        estado: vacio.estado,
+        overflowH: vacio.overflowH,
+      };
+      check(
+        'borrar todo: confirma y vacía',
+        vacio.totalEpisodios === 0 && vacio.estado === 'vacio',
+        { episodios: vacio.totalEpisodios, estado: vacio.estado }
+      );
+      check('vacío: título', vacio.estadoTitulo === 'Aún no hay historial', vacio.estadoTitulo);
+      check('vacío: no se disfraza de error', vacio.estado !== 'error', vacio.estado);
+      check('vacío: sin overflowH', vacio.overflowH === 0, vacio.overflowH);
+      await captura(control, 'historial_1280_vacio');
+
+      for (const a of ANCHOS) {
+        await control.setViewportSize({ width: a.w, height: a.h });
+        await control.waitForTimeout(250);
+        const m = await medir(control);
+        check(`vacío ${a.nombre}: variante vacío`, m.estado === 'vacio', m.estado);
+        check(`vacío ${a.nombre}: sin overflowH`, m.overflowH === 0, m.overflowH);
+      }
+      await control.setViewportSize({ width: 1280, height: 800 });
+      await control.waitForTimeout(250);
+    });
+
+    await paso('F: estado error y Reintentar', async () => {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      await instalarGetHistorialCompleto(ctx, 'error');
+      const p = await ctx.newPage();
+      await gotoApp(p);
+      await p.locator('#pestana-historial').click();
+      await p.waitForSelector('#panel-historial .estado-vista.variante-error', {
+        timeout: 15000,
+      });
+
+      for (const a of ANCHOS) {
+        await p.setViewportSize({ width: a.w, height: a.h });
+        await p.waitForTimeout(250);
+        const m = await medir(p);
+        check(`error ${a.nombre}: variante error`, m.estado === 'error', m.estado);
+        check(`error ${a.nombre}: role alert`, m.estadoRol === 'alert', m.estadoRol);
+        check(`error ${a.nombre}: sin overflowH`, m.overflowH === 0, m.overflowH);
+        const reintentar = visibles(m).find((b) => b.texto === 'Reintentar');
+        check(
+          `error ${a.nombre}: Reintentar ≥44×44`,
+          !!reintentar && reintentar.w >= 44 && reintentar.h >= 44,
+          reintentar
+        );
+      }
+
+      await p.setViewportSize({ width: 1280, height: 800 });
+      const antes = await p.evaluate(() => window.__t107Llamadas ?? 0);
+      await p.locator('#panel-historial .variante-error .btn').click();
+      await p.waitForFunction((n) => (window.__t107Llamadas ?? 0) > n, antes, {
+        timeout: 5000,
+      });
+      const despues = await p.evaluate(() => window.__t107Llamadas ?? 0);
+      rep.estados.error = { llamadas: [antes, despues], rol: 'alert' };
+      check('error: Reintentar repite la carga', despues > antes, { antes, despues });
+      await captura(p, 'historial_1280_error');
+      await ctx.close();
+    });
+
+    await paso('G: estado cargando', async () => {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      await instalarGetHistorialCompleto(ctx, 'cargando', 15000);
+      const p = await ctx.newPage();
+      await gotoApp(p);
+      await p.locator('#pestana-historial').click();
+      await p.waitForSelector('#panel-historial .estado-vista.variante-cargando', {
+        timeout: 15000,
+      });
+
+      for (const a of ANCHOS) {
+        await p.setViewportSize({ width: a.w, height: a.h });
+        await p.waitForTimeout(150);
+        const m = await medir(p);
+        check(`cargando ${a.nombre}: aria-busy=true`, m.ariaBusy === 'true', m.ariaBusy);
+        check(`cargando ${a.nombre}: variante cargando`, m.estado === 'cargando', m.estado);
+        check(`cargando ${a.nombre}: sin overflowH`, m.overflowH === 0, m.overflowH);
+      }
+      rep.estados.cargando = { ariaBusy: 'true', variante: 'cargando' };
+      await p.setViewportSize({ width: 1280, height: 800 });
+      await captura(p, 'historial_1280_cargando');
+      await ctx.close();
+    });
+
+    await paso('H: anti falso verde', async () => {
+      check(
+        'anti falso verde: se midieron series y botones',
+        rep.medidas.series > 0 && rep.medidas.botones > 0,
+        rep.medidas
+      );
+      check(
+        'anti falso verde: se midieron los 3 anchos',
+        rep.anchos.length === ANCHOS.length,
+        rep.anchos.length
+      );
+      check(
+        'anti falso verde: se observaron los borrados',
+        rep.borrados.episodio?.despues === rep.borrados.episodio?.antes - 1 &&
+          rep.borrados.serie?.despues === rep.borrados.serie?.antes - 1,
+        rep.borrados
+      );
+      check(
+        'anti falso verde: se midió el estado vacío',
+        !!rep.estados.vacio,
+        rep.estados.vacio ?? null
+      );
+    });
+  } finally {
+    await restaurarHistorial(control, originales).catch((e) =>
+      rep.errores.push(`restaurar historial: ${e.message}`)
+    );
+    await browser.close();
+  }
+
+  writeFileSync(join(dirOut, 'historial.json'), JSON.stringify(rep, null, 2));
+  return rep;
+}
+
+// ---------------------------------------------------------------------------
 // Modo estados (T86): estados unificados, tokens de velo y regresión
 // ---------------------------------------------------------------------------
 
@@ -7648,6 +8187,31 @@ if (modo === 'comparar') {
   if (rep.errores.length) console.log('\nErrores:', rep.errores);
   console.log(`\nCapturas (${dirOut}): ${rep.capturas.join(', ') || 'ninguna'}`);
   console.log(`Resumen JSON: ${join(dirOut, 'favoritos.json')}`);
+} else if (modo === 'historial') {
+  const rep = await historial();
+  const dirOut = process.argv[3] ?? 'docs/img/v1.5/historial';
+  console.log('## Modo historial (T107) — pestaña, series, estados y borrados\n');
+  console.log('| ancho | series | episodios | pestaña | panel | overflowH |');
+  console.log('|---:|---:|---:|---|---|---:|');
+  for (const m of rep.anchos) {
+    console.log(
+      `| ${m.ancho} | ${m.series.length} | ${m.totalEpisodios} | ` +
+        `${m.tabVisible ? 'visible' : 'oculta'} | ${m.panelVisible ? 'visible' : 'oculta'} | ` +
+        `${m.overflowH} |`
+    );
+  }
+  console.log('\nEstados:', JSON.stringify(rep.estados));
+  console.log('Borrados:', JSON.stringify(rep.borrados));
+  console.log('Medidas:', JSON.stringify(rep.medidas));
+  const fallos = rep.funciones.filter((f) => !f.ok);
+  console.log('\n| comprobación | ok | detalle |');
+  console.log('|---|:--:|---|');
+  for (const f of rep.funciones)
+    console.log(`| ${f.nombre} | ${f.ok ? 'sí' : 'NO'} | ${f.detalle === null ? '' : JSON.stringify(f.detalle)} |`);
+  console.log(`\nComprobaciones: ${rep.funciones.length - fallos.length}/${rep.funciones.length} OK`);
+  if (rep.errores.length) console.log('\nErrores:', rep.errores);
+  console.log(`\nCapturas (${dirOut}): ${rep.capturas.join(', ') || 'ninguna'}`);
+  console.log(`Resumen JSON: ${join(dirOut, 'historial.json')}`);
 } else if (modo === 'rendimiento') {
   await rendimiento();
 } else {

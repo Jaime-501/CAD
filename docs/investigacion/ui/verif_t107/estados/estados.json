@@ -1,0 +1,3023 @@
+{
+  "geometria": [
+    {
+      "ancho": "360",
+      "home": {
+        "filas": {
+          "innerWidth": 360,
+          "clientWidth": 360,
+          "overflowH": 0,
+          "gutter": "16px",
+          "pointerCoarse": false,
+          "carrusel": {
+            "x": 0,
+            "y": 386,
+            "w": 360,
+            "h": 283.8,
+            "right": 360,
+            "mask": "none",
+            "scrollPaddingLeft": "16px",
+            "overscroll": "contain",
+            "scrollLeft": 0,
+            "scrollWidth": 4580,
+            "clientWidth": 360
+          },
+          "primera": {
+            "x": 16,
+            "y": 392,
+            "w": 140,
+            "h": 263.8,
+            "right": 156
+          },
+          "portada": {
+            "x": 16,
+            "y": 393,
+            "w": 140,
+            "h": 210,
+            "right": 156
+          },
+          "tarjetaHomeH": 263.8,
+          "portadaAr": "2 / 3",
+          "flecha": {
+            "w": 44,
+            "h": 44,
+            "display": "flex"
+          },
+          "flechas": 8,
+          "titulo": {
+            "minWidth": "0px",
+            "whiteSpace": "nowrap",
+            "textOverflow": "ellipsis"
+          },
+          "buscador": {
+            "input": {
+              "x": 17,
+              "y": 57,
+              "w": 230.8,
+              "h": 44,
+              "right": 247.8
+            },
+            "campo": {
+              "x": 16,
+              "y": 56,
+              "w": 232.8,
+              "h": 46,
+              "right": 248.8
+            },
+            "buscar": {
+              "x": 258.8,
+              "y": 56,
+              "w": 85.2,
+              "h": 46,
+              "right": 344
+            }
+          }
+        },
+        "shell": {
+          "overflowH": 0,
+          "innerHeight": 740,
+          "hamburguesa": false,
+          "barra": {
+            "visible": true,
+            "rect": {
+              "x": 0,
+              "y": 680,
+              "w": 360,
+              "h": 60,
+              "bottom": 740
+            },
+            "destinos": [
+              {
+                "texto": "Descubrir",
+                "w": 90,
+                "h": 59,
+                "current": "page"
+              },
+              {
+                "texto": "Buscar",
+                "w": 90,
+                "h": 59,
+                "current": null
+              },
+              {
+                "texto": "Favoritos",
+                "w": 90,
+                "h": 59,
+                "current": null
+              },
+              {
+                "texto": "Historial",
+                "w": 90,
+                "h": 59,
+                "current": null
+              }
+            ]
+          },
+          "paneles": {
+            "descubrir": true,
+            "favoritos": false
+          },
+          "alturas": {
+            "tarjetaEpisodio": null,
+            "tarjetaHome": 263.8,
+            "pestana": null
+          }
+        }
+      },
+      "detalle": {
+        "cabecera": {
+          "overflowH": 0,
+          "scrollY": 0,
+          "sat": "0px",
+          "cabecera": {
+            "x": 0,
+            "y": 0,
+            "w": 360,
+            "h": 61,
+            "bottom": 61
+          },
+          "posicion": "sticky",
+          "topCss": "0px",
+          "atras": {
+            "x": 16,
+            "y": 8,
+            "w": 82.63,
+            "h": 44,
+            "bottom": 52
+          },
+          "titulo": {
+            "texto": "Bleach",
+            "rect": {
+              "x": 114.63,
+              "y": 18.5,
+              "w": 56.05,
+              "h": 23,
+              "bottom": 41.5
+            },
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "recortado": false,
+            "textoCompleto": true
+          },
+          "subtitulo": null,
+          "accion": {
+            "x": 300,
+            "y": 8,
+            "w": 44,
+            "h": 44,
+            "bottom": 52
+          },
+          "estrella": {
+            "x": 300,
+            "y": 8,
+            "w": 44,
+            "h": 44,
+            "bottom": 52
+          },
+          "estrellaMarcada": false
+        },
+        "cta": {
+          "overflowH": 0,
+          "innerWidth": 360,
+          "innerHeight": 740,
+          "cta": {
+            "x": 0,
+            "y": 619,
+            "w": 360,
+            "h": 61,
+            "top": 619,
+            "bottom": 680,
+            "right": 360,
+            "texto": "Continuar · Ep. 9   Reiniciar",
+            "role": "group",
+            "label": "Acciones del anime"
+          },
+          "ctaTransition": "0s",
+          "ctaZ": "30",
+          "barra": {
+            "x": 0,
+            "y": 680,
+            "w": 360,
+            "h": 60,
+            "top": 680,
+            "bottom": 740,
+            "right": 360
+          },
+          "hueco": 0,
+          "botones": [
+            {
+              "texto": "Continuar · Ep. 9",
+              "w": 227.45,
+              "h": 44
+            },
+            {
+              "texto": "Reiniciar",
+              "w": 92.55,
+              "h": 44
+            }
+          ],
+          "principalTexto": "Continuar · Ep. 9",
+          "secundarioTexto": "Reiniciar",
+          "continuar": {
+            "display": "none",
+            "visible": false
+          },
+          "conCta": true,
+          "contenedorPB": "76px",
+          "tarjetaEp": {
+            "x": 16,
+            "y": 670.22,
+            "w": 158,
+            "h": 146,
+            "top": 670.22,
+            "bottom": 816.22,
+            "right": 174
+          },
+          "ultima": {
+            "x": 186,
+            "y": 29426.22,
+            "w": 158,
+            "h": 146,
+            "top": 29426.22,
+            "bottom": 29572.22,
+            "right": 344
+          },
+          "huecoUltima": -28953.22,
+          "entra": 2,
+          "cabecera": {
+            "posicion": "sticky",
+            "y": 0,
+            "sat": 0
+          }
+        },
+        "episodios": {
+          "innerWidth": 360,
+          "overflowH": 0,
+          "gridCols": "158px 158px",
+          "gap": "12px",
+          "cols": 2,
+          "count": 366,
+          "wMin": 158,
+          "wMax": 158,
+          "hMin": 146,
+          "hMax": 146,
+          "tokens": {
+            "brand400": "rgb(52, 211, 153)",
+            "text3": "rgb(148, 163, 184)",
+            "chip": "rgba(255, 255, 255, 0.04)",
+            "accent": "rgba(52, 211, 153, 0.35)",
+            "fsXs": 12,
+            "fsSm": 14
+          },
+          "muestra": {
+            "visto": null,
+            "parcial": {
+              "w": 158,
+              "h": 146,
+              "estado": "parcial",
+              "csi": "auto 146px",
+              "mini": {
+                "w": 156,
+                "h": 87.75,
+                "ratio": 1.78
+              },
+              "visto": null,
+              "franja": {
+                "role": "progressbar",
+                "min": "0",
+                "max": "100",
+                "now": "63",
+                "h": 4,
+                "pegada": 0,
+                "fillPct": 63.37
+              },
+              "porcentaje": "63 %",
+              "tituloFs": 14,
+              "minFs": 12,
+              "hole": null
+            },
+            "ninguno": {
+              "w": 158,
+              "h": 146,
+              "estado": "ninguno",
+              "csi": "auto 146px",
+              "mini": {
+                "w": 156,
+                "h": 87.75,
+                "ratio": 1.78
+              },
+              "visto": null,
+              "franja": null,
+              "porcentaje": null,
+              "tituloFs": 14,
+              "minFs": 12,
+              "hole": null
+            }
+          }
+        },
+        "reveladas": 2
+      },
+      "reproductor": {
+        "innerWidth": 360,
+        "overflowH": 0,
+        "gutter": "16px",
+        "contenedor": {
+          "x": 0,
+          "y": 0,
+          "w": 360,
+          "h": 433.5,
+          "right": 360,
+          "bottom": 433.5
+        },
+        "cabecera": {
+          "x": 16,
+          "y": 0,
+          "w": 328,
+          "h": 60,
+          "right": 344,
+          "bottom": 60
+        },
+        "atras": {
+          "x": 16,
+          "y": 8,
+          "w": 82.63,
+          "h": 44,
+          "right": 98.63,
+          "bottom": 52
+        },
+        "marco": {
+          "x": 16,
+          "y": 84,
+          "w": 330,
+          "h": 186.5,
+          "right": 346,
+          "bottom": 270.5
+        },
+        "ratio": 1.77,
+        "marcoEstilo": {
+          "radius": "16px",
+          "border": "1px solid rgba(255, 255, 255, 0.06)",
+          "shadow": "rgba(0, 0, 0, 0.8) 0px 20px 50px 0px",
+          "overflow": "hidden",
+          "background": "rgb(9, 13, 22)",
+          "aspect": "16 / 9"
+        },
+        "fila": {
+          "rect": {
+            "x": 0,
+            "y": 311.5,
+            "w": 360,
+            "h": 44,
+            "right": 360,
+            "bottom": 355.5
+          },
+          "scrollWidth": 694,
+          "clientWidth": 360,
+          "scrollHeight": 44,
+          "clientHeight": 44,
+          "scrollLeft": 0,
+          "flexWrap": "nowrap",
+          "overflowX": "auto",
+          "scrollSnapType": "x",
+          "scrollbarWidth": "none",
+          "marginLeft": "-16px",
+          "marginRight": "-16px",
+          "paddingLeft": "16px",
+          "paddingRight": "16px",
+          "scrollPaddingLeft": "16px",
+          "overscroll": "contain",
+          "botones": [
+            {
+              "texto": "HLS · SUB",
+              "w": 128,
+              "h": 44,
+              "x": 16,
+              "y": 311.5,
+              "ariaPressed": "true",
+              "activa": true,
+              "checkVisible": true,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "texto": "HLS · DUB",
+              "w": 103.23,
+              "h": 44,
+              "x": 152,
+              "y": 311.5,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "texto": "MP4Upload · SUB · directo",
+              "w": 202.84,
+              "h": 44,
+              "x": 263.23,
+              "y": 311.5,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "texto": "MP4Upload · DUB · directo",
+              "w": 203.63,
+              "h": 44,
+              "x": 474.08,
+              "y": 311.5,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            }
+          ]
+        },
+        "extras": null,
+        "plegable": {
+          "rect": {
+            "x": 16,
+            "y": 367.5,
+            "w": 328,
+            "h": 50,
+            "right": 344,
+            "bottom": 417.5
+          },
+          "ariaExpanded": "false",
+          "fontSize": "14px",
+          "minHeight": "44px",
+          "texto": "Otras fuentes (embebidas, pueden incluir publicidad)"
+        },
+        "activo": {
+          "texto": "HLS · SUB",
+          "ariaPressed": "true",
+          "checkVisible": true,
+          "background": "linear-gradient(135deg, rgb(52, 211, 153), rgb(16, 185, 129))",
+          "color": "rgb(2, 6, 23)",
+          "fontWeight": "600"
+        },
+        "avisos": [],
+        "barraInferior": false,
+        "botonSiguiente": {
+          "x": 182.81,
+          "y": 165.5,
+          "w": 146.19,
+          "h": 44,
+          "right": 329,
+          "bottom": 209.5
+        },
+        "chip": {
+          "h": 44,
+          "fontSize": "14px",
+          "radius": "9999px"
+        },
+        "ultimaSeccion": {
+          "x": 16,
+          "y": 286.5,
+          "w": 328,
+          "h": 131,
+          "right": 344,
+          "bottom": 417.5
+        }
+      }
+    },
+    {
+      "ancho": "390",
+      "home": {
+        "filas": {
+          "innerWidth": 390,
+          "clientWidth": 390,
+          "overflowH": 0,
+          "gutter": "16px",
+          "pointerCoarse": false,
+          "carrusel": {
+            "x": 0,
+            "y": 386,
+            "w": 390,
+            "h": 283.8,
+            "right": 390,
+            "mask": "none",
+            "scrollPaddingLeft": "16px",
+            "overscroll": "contain",
+            "scrollLeft": 0,
+            "scrollWidth": 4580,
+            "clientWidth": 390
+          },
+          "primera": {
+            "x": 16,
+            "y": 392,
+            "w": 140,
+            "h": 263.8,
+            "right": 156
+          },
+          "portada": {
+            "x": 16,
+            "y": 393,
+            "w": 140,
+            "h": 210,
+            "right": 156
+          },
+          "tarjetaHomeH": 263.8,
+          "portadaAr": "2 / 3",
+          "flecha": {
+            "w": 44,
+            "h": 44,
+            "display": "flex"
+          },
+          "flechas": 8,
+          "titulo": {
+            "minWidth": "0px",
+            "whiteSpace": "nowrap",
+            "textOverflow": "ellipsis"
+          },
+          "buscador": {
+            "input": {
+              "x": 17,
+              "y": 57,
+              "w": 260.8,
+              "h": 44,
+              "right": 277.8
+            },
+            "campo": {
+              "x": 16,
+              "y": 56,
+              "w": 262.8,
+              "h": 46,
+              "right": 278.8
+            },
+            "buscar": {
+              "x": 288.8,
+              "y": 56,
+              "w": 85.2,
+              "h": 46,
+              "right": 374
+            }
+          }
+        },
+        "shell": {
+          "overflowH": 0,
+          "innerHeight": 844,
+          "hamburguesa": false,
+          "barra": {
+            "visible": true,
+            "rect": {
+              "x": 0,
+              "y": 784,
+              "w": 390,
+              "h": 60,
+              "bottom": 844
+            },
+            "destinos": [
+              {
+                "texto": "Descubrir",
+                "w": 97.5,
+                "h": 59,
+                "current": "page"
+              },
+              {
+                "texto": "Buscar",
+                "w": 97.5,
+                "h": 59,
+                "current": null
+              },
+              {
+                "texto": "Favoritos",
+                "w": 97.5,
+                "h": 59,
+                "current": null
+              },
+              {
+                "texto": "Historial",
+                "w": 97.5,
+                "h": 59,
+                "current": null
+              }
+            ]
+          },
+          "paneles": {
+            "descubrir": true,
+            "favoritos": false
+          },
+          "alturas": {
+            "tarjetaEpisodio": null,
+            "tarjetaHome": 263.8,
+            "pestana": null
+          }
+        }
+      },
+      "detalle": {
+        "cabecera": {
+          "overflowH": 0,
+          "scrollY": 0,
+          "sat": "0px",
+          "cabecera": {
+            "x": 0,
+            "y": 0,
+            "w": 390,
+            "h": 61,
+            "bottom": 61
+          },
+          "posicion": "sticky",
+          "topCss": "0px",
+          "atras": {
+            "x": 16,
+            "y": 8,
+            "w": 82.63,
+            "h": 44,
+            "bottom": 52
+          },
+          "titulo": {
+            "texto": "Bleach",
+            "rect": {
+              "x": 114.63,
+              "y": 18.5,
+              "w": 56.05,
+              "h": 23,
+              "bottom": 41.5
+            },
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "recortado": false,
+            "textoCompleto": true
+          },
+          "subtitulo": null,
+          "accion": {
+            "x": 330,
+            "y": 8,
+            "w": 44,
+            "h": 44,
+            "bottom": 52
+          },
+          "estrella": {
+            "x": 330,
+            "y": 8,
+            "w": 44,
+            "h": 44,
+            "bottom": 52
+          },
+          "estrellaMarcada": false
+        },
+        "cta": {
+          "overflowH": 0,
+          "innerWidth": 390,
+          "innerHeight": 844,
+          "cta": {
+            "x": 0,
+            "y": 723,
+            "w": 390,
+            "h": 61,
+            "top": 723,
+            "bottom": 784,
+            "right": 390,
+            "texto": "Continuar · Ep. 9   Reiniciar",
+            "role": "group",
+            "label": "Acciones del anime"
+          },
+          "ctaTransition": "0s",
+          "ctaZ": "30",
+          "barra": {
+            "x": 0,
+            "y": 784,
+            "w": 390,
+            "h": 60,
+            "top": 784,
+            "bottom": 844,
+            "right": 390
+          },
+          "hueco": 0,
+          "botones": [
+            {
+              "texto": "Continuar · Ep. 9",
+              "w": 257.45,
+              "h": 44
+            },
+            {
+              "texto": "Reiniciar",
+              "w": 92.55,
+              "h": 44
+            }
+          ],
+          "principalTexto": "Continuar · Ep. 9",
+          "secundarioTexto": "Reiniciar",
+          "continuar": {
+            "display": "none",
+            "visible": false
+          },
+          "conCta": true,
+          "contenedorPB": "76px",
+          "tarjetaEp": {
+            "x": 16,
+            "y": 690.47,
+            "w": 173,
+            "h": 146,
+            "top": 690.47,
+            "bottom": 836.47,
+            "right": 189
+          },
+          "ultima": {
+            "x": 201,
+            "y": 29446.47,
+            "w": 173,
+            "h": 146,
+            "top": 29446.47,
+            "bottom": 29592.47,
+            "right": 374
+          },
+          "huecoUltima": -28869.47,
+          "entra": 2,
+          "cabecera": {
+            "posicion": "sticky",
+            "y": 0,
+            "sat": 0
+          }
+        },
+        "episodios": {
+          "innerWidth": 390,
+          "overflowH": 0,
+          "gridCols": "173px 173px",
+          "gap": "12px",
+          "cols": 2,
+          "count": 366,
+          "wMin": 173,
+          "wMax": 173,
+          "hMin": 146,
+          "hMax": 146,
+          "tokens": {
+            "brand400": "rgb(52, 211, 153)",
+            "text3": "rgb(148, 163, 184)",
+            "chip": "rgba(255, 255, 255, 0.04)",
+            "accent": "rgba(52, 211, 153, 0.35)",
+            "fsXs": 12,
+            "fsSm": 14
+          },
+          "muestra": {
+            "visto": null,
+            "parcial": {
+              "w": 173,
+              "h": 146,
+              "estado": "parcial",
+              "csi": "auto 146px",
+              "mini": {
+                "w": 171,
+                "h": 96.19,
+                "ratio": 1.78
+              },
+              "visto": null,
+              "franja": {
+                "role": "progressbar",
+                "min": "0",
+                "max": "100",
+                "now": "63",
+                "h": 4,
+                "pegada": 0,
+                "fillPct": 63.38
+              },
+              "porcentaje": "63 %",
+              "tituloFs": 14,
+              "minFs": 12,
+              "hole": null
+            },
+            "ninguno": {
+              "w": 173,
+              "h": 146,
+              "estado": "ninguno",
+              "csi": "auto 146px",
+              "mini": {
+                "w": 171,
+                "h": 96.19,
+                "ratio": 1.78
+              },
+              "visto": null,
+              "franja": null,
+              "porcentaje": null,
+              "tituloFs": 14,
+              "minFs": 12,
+              "hole": null
+            }
+          }
+        },
+        "reveladas": 2
+      },
+      "reproductor": {
+        "innerWidth": 390,
+        "overflowH": 0,
+        "gutter": "16px",
+        "contenedor": {
+          "x": 0,
+          "y": 0,
+          "w": 390,
+          "h": 450.38,
+          "right": 390,
+          "bottom": 450.38
+        },
+        "cabecera": {
+          "x": 16,
+          "y": 0,
+          "w": 358,
+          "h": 60,
+          "right": 374,
+          "bottom": 60
+        },
+        "atras": {
+          "x": 16,
+          "y": 8,
+          "w": 82.63,
+          "h": 44,
+          "right": 98.63,
+          "bottom": 52
+        },
+        "marco": {
+          "x": 16,
+          "y": 84,
+          "w": 360,
+          "h": 203.38,
+          "right": 376,
+          "bottom": 287.38
+        },
+        "ratio": 1.77,
+        "marcoEstilo": {
+          "radius": "16px",
+          "border": "1px solid rgba(255, 255, 255, 0.06)",
+          "shadow": "rgba(0, 0, 0, 0.8) 0px 20px 50px 0px",
+          "overflow": "hidden",
+          "background": "rgb(9, 13, 22)",
+          "aspect": "16 / 9"
+        },
+        "fila": {
+          "rect": {
+            "x": 0,
+            "y": 328.38,
+            "w": 390,
+            "h": 44,
+            "right": 390,
+            "bottom": 372.38
+          },
+          "scrollWidth": 694,
+          "clientWidth": 390,
+          "scrollHeight": 44,
+          "clientHeight": 44,
+          "scrollLeft": 0,
+          "flexWrap": "nowrap",
+          "overflowX": "auto",
+          "scrollSnapType": "x",
+          "scrollbarWidth": "none",
+          "marginLeft": "-16px",
+          "marginRight": "-16px",
+          "paddingLeft": "16px",
+          "paddingRight": "16px",
+          "scrollPaddingLeft": "16px",
+          "overscroll": "contain",
+          "botones": [
+            {
+              "texto": "HLS · SUB",
+              "w": 128,
+              "h": 44,
+              "x": 16,
+              "y": 328.38,
+              "ariaPressed": "true",
+              "activa": true,
+              "checkVisible": true,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "texto": "HLS · DUB",
+              "w": 103.23,
+              "h": 44,
+              "x": 152,
+              "y": 328.38,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "texto": "MP4Upload · SUB · directo",
+              "w": 202.84,
+              "h": 44,
+              "x": 263.23,
+              "y": 328.38,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "texto": "MP4Upload · DUB · directo",
+              "w": 203.63,
+              "h": 44,
+              "x": 474.08,
+              "y": 328.38,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            }
+          ]
+        },
+        "extras": null,
+        "plegable": {
+          "rect": {
+            "x": 16,
+            "y": 384.38,
+            "w": 358,
+            "h": 50,
+            "right": 374,
+            "bottom": 434.38
+          },
+          "ariaExpanded": "false",
+          "fontSize": "14px",
+          "minHeight": "44px",
+          "texto": "Otras fuentes (embebidas, pueden incluir publicidad)"
+        },
+        "activo": {
+          "texto": "HLS · SUB",
+          "ariaPressed": "true",
+          "checkVisible": true,
+          "background": "linear-gradient(135deg, rgb(52, 211, 153), rgb(16, 185, 129))",
+          "color": "rgb(2, 6, 23)",
+          "fontWeight": "600"
+        },
+        "avisos": [],
+        "barraInferior": false,
+        "botonSiguiente": {
+          "x": 212.81,
+          "y": 182.38,
+          "w": 146.19,
+          "h": 44,
+          "right": 359,
+          "bottom": 226.38
+        },
+        "chip": {
+          "h": 44,
+          "fontSize": "14px",
+          "radius": "9999px"
+        },
+        "ultimaSeccion": {
+          "x": 16,
+          "y": 303.38,
+          "w": 358,
+          "h": 131,
+          "right": 374,
+          "bottom": 434.38
+        }
+      }
+    },
+    {
+      "ancho": "768",
+      "home": {
+        "filas": {
+          "innerWidth": 768,
+          "clientWidth": 768,
+          "overflowH": 0,
+          "gutter": "24px",
+          "pointerCoarse": false,
+          "carrusel": {
+            "x": 0,
+            "y": 386,
+            "w": 768,
+            "h": 283.8,
+            "right": 768,
+            "mask": "none",
+            "scrollPaddingLeft": "24px",
+            "overscroll": "contain",
+            "scrollLeft": 0,
+            "scrollWidth": 4596,
+            "clientWidth": 768
+          },
+          "primera": {
+            "x": 24,
+            "y": 392,
+            "w": 140,
+            "h": 263.8,
+            "right": 164
+          },
+          "portada": {
+            "x": 24,
+            "y": 393,
+            "w": 140,
+            "h": 210,
+            "right": 164
+          },
+          "tarjetaHomeH": 263.8,
+          "portadaAr": "2 / 3",
+          "flecha": {
+            "w": 44,
+            "h": 44,
+            "display": "flex"
+          },
+          "flechas": 8,
+          "titulo": {
+            "minWidth": "0px",
+            "whiteSpace": "nowrap",
+            "textOverflow": "ellipsis"
+          },
+          "buscador": {
+            "input": {
+              "x": 25,
+              "y": 57,
+              "w": 622.8,
+              "h": 44,
+              "right": 647.8
+            },
+            "campo": {
+              "x": 24,
+              "y": 56,
+              "w": 624.8,
+              "h": 46,
+              "right": 648.8
+            },
+            "buscar": {
+              "x": 658.8,
+              "y": 56,
+              "w": 85.2,
+              "h": 46,
+              "right": 744
+            }
+          }
+        },
+        "shell": {
+          "overflowH": 0,
+          "innerHeight": 1024,
+          "hamburguesa": false,
+          "barra": {
+            "visible": true,
+            "rect": {
+              "x": 0,
+              "y": 964,
+              "w": 768,
+              "h": 60,
+              "bottom": 1024
+            },
+            "destinos": [
+              {
+                "texto": "Descubrir",
+                "w": 192,
+                "h": 59,
+                "current": "page"
+              },
+              {
+                "texto": "Buscar",
+                "w": 192,
+                "h": 59,
+                "current": null
+              },
+              {
+                "texto": "Favoritos",
+                "w": 192,
+                "h": 59,
+                "current": null
+              },
+              {
+                "texto": "Historial",
+                "w": 192,
+                "h": 59,
+                "current": null
+              }
+            ]
+          },
+          "paneles": {
+            "descubrir": true,
+            "favoritos": false
+          },
+          "alturas": {
+            "tarjetaEpisodio": null,
+            "tarjetaHome": 263.8,
+            "pestana": null
+          }
+        }
+      },
+      "detalle": {
+        "cabecera": {
+          "overflowH": 0,
+          "scrollY": 0,
+          "sat": "0px",
+          "cabecera": {
+            "x": 0,
+            "y": 0,
+            "w": 768,
+            "h": 61,
+            "bottom": 61
+          },
+          "posicion": "sticky",
+          "topCss": "0px",
+          "atras": {
+            "x": 24,
+            "y": 8,
+            "w": 82.63,
+            "h": 44,
+            "bottom": 52
+          },
+          "titulo": {
+            "texto": "Bleach",
+            "rect": {
+              "x": 122.63,
+              "y": 18.5,
+              "w": 56.05,
+              "h": 23,
+              "bottom": 41.5
+            },
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "recortado": false,
+            "textoCompleto": true
+          },
+          "subtitulo": null,
+          "accion": {
+            "x": 700,
+            "y": 8,
+            "w": 44,
+            "h": 44,
+            "bottom": 52
+          },
+          "estrella": {
+            "x": 700,
+            "y": 8,
+            "w": 44,
+            "h": 44,
+            "bottom": 52
+          },
+          "estrellaMarcada": false
+        },
+        "cta": {
+          "overflowH": 0,
+          "innerWidth": 768,
+          "innerHeight": 1024,
+          "cta": {
+            "x": 0,
+            "y": 903,
+            "w": 768,
+            "h": 61,
+            "top": 903,
+            "bottom": 964,
+            "right": 768,
+            "texto": "Continuar · Ep. 9   Reiniciar",
+            "role": "group",
+            "label": "Acciones del anime"
+          },
+          "ctaTransition": "0s",
+          "ctaZ": "30",
+          "barra": {
+            "x": 0,
+            "y": 964,
+            "w": 768,
+            "h": 60,
+            "top": 964,
+            "bottom": 1024,
+            "right": 768
+          },
+          "hueco": 0,
+          "botones": [
+            {
+              "texto": "Continuar · Ep. 9",
+              "w": 619.45,
+              "h": 44
+            },
+            {
+              "texto": "Reiniciar",
+              "w": 92.55,
+              "h": 44
+            }
+          ],
+          "principalTexto": "Continuar · Ep. 9",
+          "secundarioTexto": "Reiniciar",
+          "continuar": {
+            "display": "none",
+            "visible": false
+          },
+          "conCta": true,
+          "contenedorPB": "76px",
+          "tarjetaEp": {
+            "x": 24,
+            "y": 739.39,
+            "w": 232,
+            "h": 179,
+            "top": 739.39,
+            "bottom": 918.39,
+            "right": 256
+          },
+          "ultima": {
+            "x": 512,
+            "y": 23850.39,
+            "w": 232,
+            "h": 179,
+            "top": 23850.39,
+            "bottom": 24029.39,
+            "right": 744
+          },
+          "huecoUltima": -23126.39,
+          "entra": 6,
+          "cabecera": {
+            "posicion": "sticky",
+            "y": 0,
+            "sat": 0
+          }
+        },
+        "episodios": {
+          "innerWidth": 768,
+          "overflowH": 0,
+          "gridCols": "232px 232px 232px",
+          "gap": "12px",
+          "cols": 3,
+          "count": 366,
+          "wMin": 232,
+          "wMax": 232,
+          "hMin": 179,
+          "hMax": 179,
+          "tokens": {
+            "brand400": "rgb(52, 211, 153)",
+            "text3": "rgb(148, 163, 184)",
+            "chip": "rgba(255, 255, 255, 0.04)",
+            "accent": "rgba(52, 211, 153, 0.35)",
+            "fsXs": 12,
+            "fsSm": 14
+          },
+          "muestra": {
+            "visto": null,
+            "parcial": {
+              "w": 232,
+              "h": 179,
+              "estado": "parcial",
+              "csi": "auto 179px",
+              "mini": {
+                "w": 230,
+                "h": 129.38,
+                "ratio": 1.78
+              },
+              "visto": null,
+              "franja": {
+                "role": "progressbar",
+                "min": "0",
+                "max": "100",
+                "now": "63",
+                "h": 4,
+                "pegada": 0,
+                "fillPct": 63.38
+              },
+              "porcentaje": "63 %",
+              "tituloFs": 14,
+              "minFs": 12,
+              "hole": null
+            },
+            "ninguno": {
+              "w": 232,
+              "h": 179,
+              "estado": "ninguno",
+              "csi": "auto 179px",
+              "mini": {
+                "w": 230,
+                "h": 129.38,
+                "ratio": 1.78
+              },
+              "visto": null,
+              "franja": null,
+              "porcentaje": null,
+              "tituloFs": 14,
+              "minFs": 12,
+              "hole": null
+            }
+          }
+        },
+        "reveladas": 6
+      },
+      "reproductor": {
+        "innerWidth": 768,
+        "overflowH": 0,
+        "gutter": "24px",
+        "contenedor": {
+          "x": 0,
+          "y": 0,
+          "w": 768,
+          "h": 648,
+          "right": 768,
+          "bottom": 648
+        },
+        "cabecera": {
+          "x": 24,
+          "y": 0,
+          "w": 720,
+          "h": 60,
+          "right": 744,
+          "bottom": 60
+        },
+        "atras": {
+          "x": 24,
+          "y": 8,
+          "w": 82.63,
+          "h": 44,
+          "right": 106.63,
+          "bottom": 52
+        },
+        "marco": {
+          "x": 24,
+          "y": 84,
+          "w": 722,
+          "h": 407,
+          "right": 746,
+          "bottom": 491
+        },
+        "ratio": 1.77,
+        "marcoEstilo": {
+          "radius": "16px",
+          "border": "1px solid rgba(255, 255, 255, 0.06)",
+          "shadow": "rgba(0, 0, 0, 0.8) 0px 20px 50px 0px",
+          "overflow": "hidden",
+          "background": "rgb(9, 13, 22)",
+          "aspect": "16 / 9"
+        },
+        "fila": {
+          "rect": {
+            "x": 0,
+            "y": 532,
+            "w": 768,
+            "h": 44,
+            "right": 768,
+            "bottom": 576
+          },
+          "scrollWidth": 768,
+          "clientWidth": 768,
+          "scrollHeight": 44,
+          "clientHeight": 44,
+          "scrollLeft": 0,
+          "flexWrap": "nowrap",
+          "overflowX": "auto",
+          "scrollSnapType": "x",
+          "scrollbarWidth": "none",
+          "marginLeft": "-24px",
+          "marginRight": "-24px",
+          "paddingLeft": "24px",
+          "paddingRight": "24px",
+          "scrollPaddingLeft": "24px",
+          "overscroll": "contain",
+          "botones": [
+            {
+              "texto": "HLS · SUB",
+              "w": 128,
+              "h": 44,
+              "x": 24,
+              "y": 532,
+              "ariaPressed": "true",
+              "activa": true,
+              "checkVisible": true,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "texto": "HLS · DUB",
+              "w": 103.23,
+              "h": 44,
+              "x": 160,
+              "y": 532,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "texto": "MP4Upload · SUB · directo",
+              "w": 202.84,
+              "h": 44,
+              "x": 271.23,
+              "y": 532,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            },
+            {
+              "texto": "MP4Upload · DUB · directo",
+              "w": 203.63,
+              "h": 44,
+              "x": 482.08,
+              "y": 532,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "14px",
+              "minHeight": "44px",
+              "borderRadius": "9999px",
+              "whiteSpace": "nowrap"
+            }
+          ]
+        },
+        "extras": null,
+        "plegable": {
+          "rect": {
+            "x": 24,
+            "y": 588,
+            "w": 375.64,
+            "h": 44,
+            "right": 399.64,
+            "bottom": 632
+          },
+          "ariaExpanded": "false",
+          "fontSize": "14px",
+          "minHeight": "44px",
+          "texto": "Otras fuentes (embebidas, pueden incluir publicidad)"
+        },
+        "activo": {
+          "texto": "HLS · SUB",
+          "ariaPressed": "true",
+          "checkVisible": true,
+          "background": "linear-gradient(135deg, rgb(52, 211, 153), rgb(16, 185, 129))",
+          "color": "rgb(2, 6, 23)",
+          "fontWeight": "600"
+        },
+        "avisos": [],
+        "barraInferior": false,
+        "botonSiguiente": {
+          "x": 582.81,
+          "y": 386,
+          "w": 146.19,
+          "h": 44,
+          "right": 729,
+          "bottom": 430
+        },
+        "chip": {
+          "h": 44,
+          "fontSize": "14px",
+          "radius": "9999px"
+        },
+        "ultimaSeccion": {
+          "x": 24,
+          "y": 507,
+          "w": 720,
+          "h": 125,
+          "right": 744,
+          "bottom": 632
+        }
+      }
+    },
+    {
+      "ancho": "1280",
+      "home": {
+        "filas": {
+          "innerWidth": 1280,
+          "clientWidth": 1280,
+          "overflowH": 0,
+          "gutter": "32px",
+          "pointerCoarse": false,
+          "carrusel": {
+            "x": 328,
+            "y": 294.08,
+            "w": 924,
+            "h": 283.8,
+            "right": 1252,
+            "mask": "linear-gradient(to left, rgba(0, 0, 0, 0) 0px, rgb(0, 0, 0) 32px)",
+            "scrollPaddingLeft": "4px",
+            "overscroll": "auto",
+            "scrollLeft": 0,
+            "scrollWidth": 4556,
+            "clientWidth": 924
+          },
+          "primera": {
+            "x": 332,
+            "y": 300.08,
+            "w": 140,
+            "h": 263.8,
+            "right": 472
+          },
+          "portada": {
+            "x": 332,
+            "y": 301.08,
+            "w": 140,
+            "h": 210,
+            "right": 472
+          },
+          "tarjetaHomeH": 263.8,
+          "portadaAr": "2 / 3",
+          "flecha": {
+            "w": 32,
+            "h": 32,
+            "display": "flex"
+          },
+          "flechas": 8,
+          "titulo": {
+            "minWidth": "auto",
+            "whiteSpace": "normal",
+            "textOverflow": "clip"
+          },
+          "buscador": {
+            "input": {
+              "x": 332,
+              "y": 78.08,
+              "w": 820.8,
+              "h": 38,
+              "right": 1152.8
+            },
+            "campo": {
+              "x": 0,
+              "y": 0,
+              "w": 0,
+              "h": 0,
+              "right": 0
+            },
+            "buscar": {
+              "x": 1162.8,
+              "y": 78.08,
+              "w": 85.2,
+              "h": 38,
+              "right": 1248
+            }
+          }
+        },
+        "shell": {
+          "overflowH": 0,
+          "innerHeight": 800,
+          "hamburguesa": false,
+          "barra": {
+            "visible": false,
+            "rect": null,
+            "destinos": []
+          },
+          "paneles": {
+            "descubrir": true,
+            "favoritos": false
+          },
+          "alturas": {
+            "tarjetaEpisodio": null,
+            "tarjetaHome": 263.8,
+            "pestana": 38
+          }
+        }
+      },
+      "detalle": {
+        "cabecera": {
+          "overflowH": 0,
+          "scrollY": 0,
+          "sat": "0px",
+          "cabecera": {
+            "x": 332,
+            "y": 32,
+            "w": 916,
+            "h": 32,
+            "bottom": 64
+          },
+          "posicion": "static",
+          "topCss": "auto",
+          "atras": {
+            "x": 332,
+            "y": 32.5,
+            "w": 82.63,
+            "h": 31,
+            "bottom": 63.5
+          },
+          "titulo": {
+            "texto": "Bleach",
+            "rect": {
+              "x": 430.63,
+              "y": 33,
+              "w": 74.72,
+              "h": 30,
+              "bottom": 63
+            },
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "recortado": false,
+            "textoCompleto": true
+          },
+          "subtitulo": null,
+          "accion": {
+            "x": 521.34,
+            "y": 32,
+            "w": 32,
+            "h": 32,
+            "bottom": 64
+          },
+          "estrella": {
+            "x": 521.34,
+            "y": 32,
+            "w": 32,
+            "h": 32,
+            "bottom": 64
+          },
+          "estrellaMarcada": false
+        },
+        "cta": {
+          "overflowH": 0,
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "cta": null,
+          "ctaTransition": null,
+          "ctaZ": null,
+          "barra": null,
+          "hueco": null,
+          "botones": [],
+          "principalTexto": null,
+          "secundarioTexto": null,
+          "continuar": {
+            "display": "inline-block",
+            "visible": true
+          },
+          "conCta": false,
+          "contenedorPB": "32px",
+          "tarjetaEp": {
+            "x": 332,
+            "y": 688.39,
+            "w": 215.5,
+            "h": 170.38,
+            "top": 688.39,
+            "bottom": 858.77,
+            "right": 547.5
+          },
+          "ultima": {
+            "x": 565.5,
+            "y": 17830.52,
+            "w": 215.5,
+            "h": 170.38,
+            "top": 17830.52,
+            "bottom": 18000.89,
+            "right": 781
+          },
+          "huecoUltima": null,
+          "entra": 4,
+          "cabecera": {
+            "posicion": "static",
+            "y": 32,
+            "sat": 0
+          }
+        },
+        "episodios": {
+          "innerWidth": 1280,
+          "overflowH": 0,
+          "gridCols": "215.5px 215.5px 215.5px 215.5px",
+          "gap": "18px",
+          "cols": 4,
+          "count": 366,
+          "wMin": 215.5,
+          "wMax": 215.5,
+          "hMin": 170.38,
+          "hMax": 170.38,
+          "tokens": {
+            "brand400": "rgb(52, 211, 153)",
+            "text3": "rgb(148, 163, 184)",
+            "chip": "rgba(255, 255, 255, 0.04)",
+            "accent": "rgba(52, 211, 153, 0.35)",
+            "fsXs": 12,
+            "fsSm": 14
+          },
+          "muestra": {
+            "visto": null,
+            "parcial": {
+              "w": 215.5,
+              "h": 170.38,
+              "estado": "parcial",
+              "csi": "auto 170px",
+              "mini": {
+                "w": 213.5,
+                "h": 120.09,
+                "ratio": 1.78
+              },
+              "visto": null,
+              "franja": {
+                "role": "progressbar",
+                "min": "0",
+                "max": "100",
+                "now": "63",
+                "h": 4,
+                "pegada": 0,
+                "fillPct": 63.38
+              },
+              "porcentaje": "63 %",
+              "tituloFs": 14,
+              "minFs": 12,
+              "hole": null
+            },
+            "ninguno": {
+              "w": 215.5,
+              "h": 170.38,
+              "estado": "ninguno",
+              "csi": "auto 170px",
+              "mini": {
+                "w": 213.5,
+                "h": 120.09,
+                "ratio": 1.78
+              },
+              "visto": null,
+              "franja": null,
+              "porcentaje": null,
+              "tituloFs": 14,
+              "minFs": 12,
+              "hole": null
+            }
+          }
+        },
+        "reveladas": 4
+      },
+      "reproductor": {
+        "innerWidth": 1280,
+        "overflowH": 0,
+        "gutter": "32px",
+        "contenedor": {
+          "x": 58,
+          "y": 0,
+          "w": 1164,
+          "h": 872.75,
+          "right": 1222,
+          "bottom": 872.75
+        },
+        "cabecera": {
+          "x": 90,
+          "y": 32,
+          "w": 1100,
+          "h": 51,
+          "right": 1190,
+          "bottom": 83
+        },
+        "atras": {
+          "x": 90,
+          "y": 42,
+          "w": 82.63,
+          "h": 31,
+          "right": 172.63,
+          "bottom": 73
+        },
+        "marco": {
+          "x": 90,
+          "y": 107,
+          "w": 1102,
+          "h": 620.75,
+          "right": 1192,
+          "bottom": 727.75
+        },
+        "ratio": 1.78,
+        "marcoEstilo": {
+          "radius": "16px",
+          "border": "1px solid rgba(255, 255, 255, 0.06)",
+          "shadow": "rgba(0, 0, 0, 0.8) 0px 20px 50px 0px",
+          "overflow": "hidden",
+          "background": "rgb(9, 13, 22)",
+          "aspect": "16 / 9"
+        },
+        "fila": {
+          "rect": {
+            "x": 90,
+            "y": 767.75,
+            "w": 1100,
+            "h": 31,
+            "right": 1190,
+            "bottom": 798.75
+          },
+          "scrollWidth": 1100,
+          "clientWidth": 1100,
+          "scrollHeight": 31,
+          "clientHeight": 31,
+          "scrollLeft": 0,
+          "flexWrap": "wrap",
+          "overflowX": "visible",
+          "scrollSnapType": "none",
+          "scrollbarWidth": "auto",
+          "marginLeft": "0px",
+          "marginRight": "0px",
+          "paddingLeft": "0px",
+          "paddingRight": "0px",
+          "scrollPaddingLeft": "auto",
+          "overscroll": "auto",
+          "botones": [
+            {
+              "texto": "HLS · SUB",
+              "w": 95,
+              "h": 31,
+              "x": 90,
+              "y": 767.75,
+              "ariaPressed": "true",
+              "activa": true,
+              "checkVisible": false,
+              "fontSize": "13px",
+              "minHeight": "auto",
+              "borderRadius": "9999px",
+              "whiteSpace": "normal"
+            },
+            {
+              "texto": "HLS · DUB",
+              "w": 94.3,
+              "h": 31,
+              "x": 193,
+              "y": 767.75,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "13px",
+              "minHeight": "auto",
+              "borderRadius": "9999px",
+              "whiteSpace": "normal"
+            },
+            {
+              "texto": "MP4Upload · SUB · directo",
+              "w": 186.78,
+              "h": 31,
+              "x": 295.3,
+              "y": 767.75,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "13px",
+              "minHeight": "auto",
+              "borderRadius": "9999px",
+              "whiteSpace": "normal"
+            },
+            {
+              "texto": "MP4Upload · DUB · directo",
+              "w": 187.5,
+              "h": 31,
+              "x": 490.08,
+              "y": 767.75,
+              "ariaPressed": "false",
+              "activa": false,
+              "checkVisible": false,
+              "fontSize": "13px",
+              "minHeight": "auto",
+              "borderRadius": "9999px",
+              "whiteSpace": "normal"
+            }
+          ]
+        },
+        "extras": null,
+        "plegable": {
+          "rect": {
+            "x": 90,
+            "y": 810.75,
+            "w": 348.23,
+            "h": 30,
+            "right": 438.23,
+            "bottom": 840.75
+          },
+          "ariaExpanded": "false",
+          "fontSize": "13px",
+          "minHeight": "0px",
+          "texto": "Otras fuentes (embebidas, pueden incluir publicidad)"
+        },
+        "activo": {
+          "texto": "HLS · SUB",
+          "ariaPressed": "true",
+          "checkVisible": false,
+          "background": "none",
+          "color": "rgb(2, 6, 23)",
+          "fontWeight": "700"
+        },
+        "avisos": [],
+        "barraInferior": false,
+        "botonSiguiente": {
+          "x": 1028.81,
+          "y": 622.75,
+          "w": 146.19,
+          "h": 44,
+          "right": 1175,
+          "bottom": 666.75
+        },
+        "chip": {
+          "h": 31,
+          "fontSize": "13px",
+          "radius": "9999px"
+        },
+        "ultimaSeccion": {
+          "x": 90,
+          "y": 743.75,
+          "w": 1100,
+          "h": 97,
+          "right": 1190,
+          "bottom": 840.75
+        }
+      }
+    }
+  ],
+  "homeError": [
+    {
+      "ancho": "360",
+      "overflowH": 0,
+      "caja": {
+        "x": 16,
+        "y": 338,
+        "w": 328,
+        "h": 110.38,
+        "bottom": 448.38
+      },
+      "estado": {
+        "x": 17,
+        "y": 339,
+        "w": 326,
+        "h": 108.38,
+        "bottom": 447.38
+      },
+      "variante": "variante-error",
+      "role": "alert",
+      "titulo": "No se pudo cargar JKAnime",
+      "texto": "Error: Fallo forzado de GetHomeSection",
+      "icono": {
+        "x": 29,
+        "y": 381,
+        "w": 24,
+        "h": 24,
+        "bottom": 405.19
+      },
+      "display": "grid",
+      "areas": "\"icono titulo accion\" \"icono texto accion\"",
+      "botones": [
+        {
+          "x": 227,
+          "y": 371,
+          "w": 103.72,
+          "h": 44,
+          "bottom": 415.19,
+          "texto": "Reintentar"
+        }
+      ],
+      "alturas": {
+        "nuevo": 110.38,
+        "viejo": 106,
+        "ancho": 328,
+        "compacto": true
+      }
+    },
+    {
+      "ancho": "390",
+      "overflowH": 0,
+      "caja": {
+        "x": 16,
+        "y": 338,
+        "w": 358,
+        "h": 110.38,
+        "bottom": 448.38
+      },
+      "estado": {
+        "x": 17,
+        "y": 339,
+        "w": 356,
+        "h": 108.38,
+        "bottom": 447.38
+      },
+      "variante": "variante-error",
+      "role": "alert",
+      "titulo": "No se pudo cargar JKAnime",
+      "texto": "Error: Fallo forzado de GetHomeSection",
+      "icono": {
+        "x": 29,
+        "y": 381,
+        "w": 24,
+        "h": 24,
+        "bottom": 405.19
+      },
+      "display": "grid",
+      "areas": "\"icono titulo accion\" \"icono texto accion\"",
+      "botones": [
+        {
+          "x": 257,
+          "y": 371,
+          "w": 103.72,
+          "h": 44,
+          "bottom": 415.19,
+          "texto": "Reintentar"
+        }
+      ],
+      "alturas": {
+        "nuevo": 110.38,
+        "viejo": 106,
+        "ancho": 358,
+        "compacto": true
+      }
+    },
+    {
+      "ancho": "768",
+      "overflowH": 0,
+      "caja": {
+        "x": 24,
+        "y": 338,
+        "w": 720,
+        "h": 70.19,
+        "bottom": 408.19
+      },
+      "estado": {
+        "x": 25,
+        "y": 339,
+        "w": 718,
+        "h": 68.19,
+        "bottom": 407.19
+      },
+      "variante": "variante-error",
+      "role": "alert",
+      "titulo": "No se pudo cargar JKAnime",
+      "texto": "Error: Fallo forzado de GetHomeSection",
+      "icono": {
+        "x": 37,
+        "y": 361,
+        "w": 24,
+        "h": 24,
+        "bottom": 385.09
+      },
+      "display": "grid",
+      "areas": "\"icono titulo accion\" \"icono texto accion\"",
+      "botones": [
+        {
+          "x": 627,
+          "y": 351,
+          "w": 103.72,
+          "h": 44,
+          "bottom": 395.09,
+          "texto": "Reintentar"
+        }
+      ],
+      "alturas": {
+        "nuevo": 70.19,
+        "viejo": 106,
+        "ancho": 720,
+        "compacto": true
+      }
+    },
+    {
+      "ancho": "1280",
+      "overflowH": 0,
+      "caja": {
+        "x": 332,
+        "y": 258,
+        "w": 916,
+        "h": 70.19,
+        "bottom": 328.27
+      },
+      "estado": {
+        "x": 333,
+        "y": 259,
+        "w": 914,
+        "h": 68.19,
+        "bottom": 327.27
+      },
+      "variante": "variante-error",
+      "role": "alert",
+      "titulo": "No se pudo cargar JKAnime",
+      "texto": "Error: Fallo forzado de GetHomeSection",
+      "icono": {
+        "x": 345,
+        "y": 281,
+        "w": 24,
+        "h": 24,
+        "bottom": 305.17
+      },
+      "display": "grid",
+      "areas": "\"icono titulo accion\" \"icono texto accion\"",
+      "botones": [
+        {
+          "x": 1131,
+          "y": 271,
+          "w": 103.72,
+          "h": 44,
+          "bottom": 315.17,
+          "texto": "Reintentar"
+        }
+      ],
+      "alturas": {
+        "nuevo": 70.19,
+        "viejo": 106,
+        "ancho": 916,
+        "compacto": true
+      }
+    }
+  ],
+  "detalleError": {
+    "overflowH": 0,
+    "caja": {
+      "x": 0,
+      "y": 0,
+      "w": 360,
+      "h": 215.59,
+      "bottom": 215.59
+    },
+    "estado": {
+      "x": 16,
+      "y": 61,
+      "w": 328,
+      "h": 138.59,
+      "bottom": 199.59
+    },
+    "variante": "variante-error",
+    "role": "alert",
+    "titulo": "No se pudo cargar el detalle",
+    "texto": "Error: Fallo forzado de GetAnimeDetails",
+    "icono": {
+      "x": 168,
+      "y": 85,
+      "w": 24,
+      "h": 24,
+      "bottom": 109
+    },
+    "display": "flex",
+    "areas": "none",
+    "botones": []
+  },
+  "reproductorError": {
+    "overflowH": 0,
+    "caja": {
+      "x": 16,
+      "y": 84,
+      "w": 328,
+      "h": 262.59,
+      "bottom": 346.59
+    },
+    "estado": {
+      "x": 31,
+      "y": 97,
+      "w": 298,
+      "h": 236.59,
+      "bottom": 333.59
+    },
+    "variante": "variante-error",
+    "role": "alert",
+    "titulo": "No se pudo reproducir",
+    "texto": "No se pudieron cargar las fuentes de vídeo: Fallo forzado de GetVideoSources",
+    "icono": {
+      "x": 168,
+      "y": 121,
+      "w": 24,
+      "h": 24,
+      "bottom": 145
+    },
+    "display": "flex",
+    "areas": "none",
+    "botones": [
+      {
+        "x": 128,
+        "y": 266,
+        "w": 103.72,
+        "h": 44,
+        "bottom": 309.59,
+        "texto": "Reintentar"
+      }
+    ]
+  },
+  "cajon": {
+    "error": {
+      "overflowH": 0,
+      "caja": {
+        "x": 0,
+        "y": 69,
+        "w": 306,
+        "h": 671,
+        "bottom": 740
+      },
+      "estado": {
+        "x": 12,
+        "y": 81,
+        "w": 282,
+        "h": 161.59,
+        "bottom": 242.59
+      },
+      "variante": "variante-error",
+      "role": "alert",
+      "titulo": "No se pudo cargar el historial",
+      "texto": null,
+      "icono": {
+        "x": 141,
+        "y": 105,
+        "w": 24,
+        "h": 24,
+        "bottom": 129
+      },
+      "display": "flex",
+      "areas": "none",
+      "botones": [
+        {
+          "x": 101,
+          "y": 175,
+          "w": 103.72,
+          "h": 44,
+          "bottom": 218.59,
+          "texto": "Reintentar"
+        }
+      ]
+    },
+    "vacio": {
+      "overflowH": 0,
+      "caja": {
+        "x": 0,
+        "y": 69,
+        "w": 306,
+        "h": 671,
+        "bottom": 740
+      },
+      "estado": {
+        "x": 12,
+        "y": 81,
+        "w": 282,
+        "h": 127.19,
+        "bottom": 208.19
+      },
+      "variante": "variante-vacio",
+      "role": null,
+      "titulo": "Aún no hay nada que retomar.",
+      "texto": null,
+      "icono": {
+        "x": 141,
+        "y": 105,
+        "w": 24,
+        "h": 24,
+        "bottom": 129
+      },
+      "display": "flex",
+      "areas": "none",
+      "botones": []
+    },
+    "cargando": {
+      "wrappers": 3,
+      "piezas": [
+        [
+          {
+            "w": 48,
+            "h": 68
+          },
+          {
+            "w": 166.39,
+            "h": 12
+          },
+          {
+            "w": 104,
+            "h": 10
+          },
+          {
+            "w": 208,
+            "h": 4
+          }
+        ],
+        [
+          {
+            "w": 48,
+            "h": 68
+          },
+          {
+            "w": 166.39,
+            "h": 12
+          },
+          {
+            "w": 104,
+            "h": 10
+          },
+          {
+            "w": 208,
+            "h": 4
+          }
+        ],
+        [
+          {
+            "w": 48,
+            "h": 68
+          },
+          {
+            "w": 166.39,
+            "h": 12
+          },
+          {
+            "w": 104,
+            "h": 10
+          },
+          {
+            "w": 208,
+            "h": 4
+          }
+        ]
+      ]
+    }
+  },
+  "velos": {
+    "overlay": "rgba(0, 0, 0, 0.65)",
+    "cajon": "rgba(0, 0, 0, 0.75)"
+  },
+  "reduced": {
+    "duracion": "1e-05s",
+    "propiedad": "none",
+    "anim": "none"
+  },
+  "literales": {
+    "hex": 0,
+    "rgb": 0,
+    "archivos": []
+  },
+  "funciones": [
+    {
+      "nombre": "360: Home sin overflow",
+      "ok": true,
+      "detalle": {
+        "shell": 0,
+        "filas": 0
+      }
+    },
+    {
+      "nombre": "360: tarjeta Home 263,8",
+      "ok": true,
+      "detalle": 263.8
+    },
+    {
+      "nombre": "360: portada 140×210",
+      "ok": true,
+      "detalle": {
+        "x": 16,
+        "y": 393,
+        "w": 140,
+        "h": 210,
+        "right": 156
+      }
+    },
+    {
+      "nombre": "360: barra inferior visible y pegada",
+      "ok": true,
+      "detalle": {
+        "x": 0,
+        "y": 680,
+        "w": 360,
+        "h": 60,
+        "bottom": 740
+      }
+    },
+    {
+      "nombre": "360: tarjeta de episodio 146",
+      "ok": true,
+      "detalle": {
+        "min": 146,
+        "max": 146
+      }
+    },
+    {
+      "nombre": "360: contain-intrinsic-size coherente",
+      "ok": true,
+      "detalle": "auto 146px"
+    },
+    {
+      "nombre": "360: cabecera 61",
+      "ok": true,
+      "detalle": 61
+    },
+    {
+      "nombre": "360: CTA presente a 61",
+      "ok": true,
+      "detalle": 61
+    },
+    {
+      "nombre": "360: detalle sin overflow",
+      "ok": true,
+      "detalle": {
+        "cab": 0,
+        "cta": 0,
+        "eps": 0
+      }
+    },
+    {
+      "nombre": "360: T65 revelado activo",
+      "ok": true,
+      "detalle": 2
+    },
+    {
+      "nombre": "360: chips del reproductor",
+      "ok": true,
+      "detalle": 4
+    },
+    {
+      "nombre": "360: alto de chip 44",
+      "ok": true,
+      "detalle": 44
+    },
+    {
+      "nombre": "360: reproductor sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "390: Home sin overflow",
+      "ok": true,
+      "detalle": {
+        "shell": 0,
+        "filas": 0
+      }
+    },
+    {
+      "nombre": "390: tarjeta Home 263,8",
+      "ok": true,
+      "detalle": 263.8
+    },
+    {
+      "nombre": "390: portada 140×210",
+      "ok": true,
+      "detalle": {
+        "x": 16,
+        "y": 393,
+        "w": 140,
+        "h": 210,
+        "right": 156
+      }
+    },
+    {
+      "nombre": "390: barra inferior visible y pegada",
+      "ok": true,
+      "detalle": {
+        "x": 0,
+        "y": 784,
+        "w": 390,
+        "h": 60,
+        "bottom": 844
+      }
+    },
+    {
+      "nombre": "390: tarjeta de episodio 146",
+      "ok": true,
+      "detalle": {
+        "min": 146,
+        "max": 146
+      }
+    },
+    {
+      "nombre": "390: contain-intrinsic-size coherente",
+      "ok": true,
+      "detalle": "auto 146px"
+    },
+    {
+      "nombre": "390: cabecera 61",
+      "ok": true,
+      "detalle": 61
+    },
+    {
+      "nombre": "390: CTA presente a 61",
+      "ok": true,
+      "detalle": 61
+    },
+    {
+      "nombre": "390: detalle sin overflow",
+      "ok": true,
+      "detalle": {
+        "cab": 0,
+        "cta": 0,
+        "eps": 0
+      }
+    },
+    {
+      "nombre": "390: T65 revelado activo",
+      "ok": true,
+      "detalle": 2
+    },
+    {
+      "nombre": "390: chips del reproductor",
+      "ok": true,
+      "detalle": 4
+    },
+    {
+      "nombre": "390: alto de chip 44",
+      "ok": true,
+      "detalle": 44
+    },
+    {
+      "nombre": "390: reproductor sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "768: Home sin overflow",
+      "ok": true,
+      "detalle": {
+        "shell": 0,
+        "filas": 0
+      }
+    },
+    {
+      "nombre": "768: tarjeta Home 263,8",
+      "ok": true,
+      "detalle": 263.8
+    },
+    {
+      "nombre": "768: portada 140×210",
+      "ok": true,
+      "detalle": {
+        "x": 24,
+        "y": 393,
+        "w": 140,
+        "h": 210,
+        "right": 164
+      }
+    },
+    {
+      "nombre": "768: barra inferior visible y pegada",
+      "ok": true,
+      "detalle": {
+        "x": 0,
+        "y": 964,
+        "w": 768,
+        "h": 60,
+        "bottom": 1024
+      }
+    },
+    {
+      "nombre": "768: tarjeta de episodio 179",
+      "ok": true,
+      "detalle": {
+        "min": 179,
+        "max": 179
+      }
+    },
+    {
+      "nombre": "768: contain-intrinsic-size coherente",
+      "ok": true,
+      "detalle": "auto 179px"
+    },
+    {
+      "nombre": "768: cabecera 61",
+      "ok": true,
+      "detalle": 61
+    },
+    {
+      "nombre": "768: CTA presente a 61",
+      "ok": true,
+      "detalle": 61
+    },
+    {
+      "nombre": "768: detalle sin overflow",
+      "ok": true,
+      "detalle": {
+        "cab": 0,
+        "cta": 0,
+        "eps": 0
+      }
+    },
+    {
+      "nombre": "768: T65 revelado activo",
+      "ok": true,
+      "detalle": 6
+    },
+    {
+      "nombre": "768: chips del reproductor",
+      "ok": true,
+      "detalle": 4
+    },
+    {
+      "nombre": "768: alto de chip 44",
+      "ok": true,
+      "detalle": 44
+    },
+    {
+      "nombre": "768: reproductor sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "1280: Home sin overflow",
+      "ok": true,
+      "detalle": {
+        "shell": 0,
+        "filas": 0
+      }
+    },
+    {
+      "nombre": "1280: tarjeta Home 263,8",
+      "ok": true,
+      "detalle": 263.8
+    },
+    {
+      "nombre": "1280: portada 140×210",
+      "ok": true,
+      "detalle": {
+        "x": 332,
+        "y": 301.08,
+        "w": 140,
+        "h": 210,
+        "right": 472
+      }
+    },
+    {
+      "nombre": "1280: pestaña 38",
+      "ok": true,
+      "detalle": 38
+    },
+    {
+      "nombre": "1280: sin barra inferior",
+      "ok": true,
+      "detalle": false
+    },
+    {
+      "nombre": "1280: tarjeta de episodio 170.39",
+      "ok": true,
+      "detalle": {
+        "min": 170.38,
+        "max": 170.38
+      }
+    },
+    {
+      "nombre": "1280: contain-intrinsic-size coherente",
+      "ok": true,
+      "detalle": "auto 170px"
+    },
+    {
+      "nombre": "1280: cabecera 32",
+      "ok": true,
+      "detalle": 32
+    },
+    {
+      "nombre": "1280: CTA ausente",
+      "ok": true,
+      "detalle": null
+    },
+    {
+      "nombre": "1280: detalle sin overflow",
+      "ok": true,
+      "detalle": {
+        "cab": 0,
+        "cta": 0,
+        "eps": 0
+      }
+    },
+    {
+      "nombre": "1280: T65 revelado activo",
+      "ok": true,
+      "detalle": 4
+    },
+    {
+      "nombre": "1280: chips del reproductor",
+      "ok": true,
+      "detalle": 4
+    },
+    {
+      "nombre": "1280: alto de chip 31",
+      "ok": true,
+      "detalle": 31
+    },
+    {
+      "nombre": "1280: reproductor sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "360: T66/T67 scroll restaurado",
+      "ok": true,
+      "detalle": {
+        "yAntes": 28984,
+        "yDespues": 28984
+      }
+    },
+    {
+      "nombre": "360: Home error con título",
+      "ok": true,
+      "detalle": "No se pudo cargar JKAnime"
+    },
+    {
+      "nombre": "360: Home error con mensaje",
+      "ok": true,
+      "detalle": "Error: Fallo forzado de GetHomeSection"
+    },
+    {
+      "nombre": "360: Home error compacto",
+      "ok": true,
+      "detalle": {
+        "display": "grid",
+        "compacto": true
+      }
+    },
+    {
+      "nombre": "360: Home error sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "360: Home error no supera el bloque anterior +24 px",
+      "ok": true,
+      "detalle": {
+        "nuevo": 110.38,
+        "viejo": 106,
+        "ancho": 328,
+        "compacto": true
+      }
+    },
+    {
+      "nombre": "360: Reintentar del Home ≥44 px",
+      "ok": true,
+      "detalle": {
+        "x": 227,
+        "y": 371,
+        "w": 103.72,
+        "h": 44,
+        "bottom": 415.19,
+        "texto": "Reintentar"
+      }
+    },
+    {
+      "nombre": "360: Reintentar del Home repite la carga",
+      "ok": true,
+      "detalle": {
+        "antes": 2,
+        "despues": 3
+      }
+    },
+    {
+      "nombre": "390: Home error con título",
+      "ok": true,
+      "detalle": "No se pudo cargar JKAnime"
+    },
+    {
+      "nombre": "390: Home error con mensaje",
+      "ok": true,
+      "detalle": "Error: Fallo forzado de GetHomeSection"
+    },
+    {
+      "nombre": "390: Home error compacto",
+      "ok": true,
+      "detalle": {
+        "display": "grid",
+        "compacto": true
+      }
+    },
+    {
+      "nombre": "390: Home error sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "390: Home error no supera el bloque anterior +24 px",
+      "ok": true,
+      "detalle": {
+        "nuevo": 110.38,
+        "viejo": 106,
+        "ancho": 358,
+        "compacto": true
+      }
+    },
+    {
+      "nombre": "390: Reintentar del Home ≥44 px",
+      "ok": true,
+      "detalle": {
+        "x": 257,
+        "y": 371,
+        "w": 103.72,
+        "h": 44,
+        "bottom": 415.19,
+        "texto": "Reintentar"
+      }
+    },
+    {
+      "nombre": "768: Home error con título",
+      "ok": true,
+      "detalle": "No se pudo cargar JKAnime"
+    },
+    {
+      "nombre": "768: Home error con mensaje",
+      "ok": true,
+      "detalle": "Error: Fallo forzado de GetHomeSection"
+    },
+    {
+      "nombre": "768: Home error compacto",
+      "ok": true,
+      "detalle": {
+        "display": "grid",
+        "compacto": true
+      }
+    },
+    {
+      "nombre": "768: Home error sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "768: Home error no supera el bloque anterior +24 px",
+      "ok": true,
+      "detalle": {
+        "nuevo": 70.19,
+        "viejo": 106,
+        "ancho": 720,
+        "compacto": true
+      }
+    },
+    {
+      "nombre": "768: Reintentar del Home ≥44 px",
+      "ok": true,
+      "detalle": {
+        "x": 627,
+        "y": 351,
+        "w": 103.72,
+        "h": 44,
+        "bottom": 395.09,
+        "texto": "Reintentar"
+      }
+    },
+    {
+      "nombre": "1280: Home error con título",
+      "ok": true,
+      "detalle": "No se pudo cargar JKAnime"
+    },
+    {
+      "nombre": "1280: Home error con mensaje",
+      "ok": true,
+      "detalle": "Error: Fallo forzado de GetHomeSection"
+    },
+    {
+      "nombre": "1280: Home error compacto",
+      "ok": true,
+      "detalle": {
+        "display": "grid",
+        "compacto": true
+      }
+    },
+    {
+      "nombre": "1280: Home error sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "1280: Home error no supera el bloque anterior +24 px",
+      "ok": true,
+      "detalle": {
+        "nuevo": 70.19,
+        "viejo": 106,
+        "ancho": 916,
+        "compacto": true
+      }
+    },
+    {
+      "nombre": "360: detalle error con título",
+      "ok": true,
+      "detalle": "No se pudo cargar el detalle"
+    },
+    {
+      "nombre": "360: detalle error con mensaje",
+      "ok": true,
+      "detalle": "Error: Fallo forzado de GetAnimeDetails"
+    },
+    {
+      "nombre": "360: detalle error sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "1280: detalle error con título",
+      "ok": true,
+      "detalle": "No se pudo cargar el detalle"
+    },
+    {
+      "nombre": "1280: detalle error con mensaje",
+      "ok": true,
+      "detalle": "Error: Fallo forzado de GetAnimeDetails"
+    },
+    {
+      "nombre": "1280: detalle error sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "360: overlay de carga con --scrim",
+      "ok": true,
+      "detalle": "rgba(0, 0, 0, 0.65)"
+    },
+    {
+      "nombre": "360: reproductor error con título",
+      "ok": true,
+      "detalle": "No se pudo reproducir"
+    },
+    {
+      "nombre": "360: reproductor error con mensaje",
+      "ok": true,
+      "detalle": "No se pudieron cargar las fuentes de vídeo: Fallo forzado de GetVideoSources"
+    },
+    {
+      "nombre": "360: Reintentar del reproductor ≥44 px",
+      "ok": true,
+      "detalle": {
+        "x": 128,
+        "y": 266,
+        "w": 103.72,
+        "h": 44,
+        "bottom": 309.59,
+        "texto": "Reintentar"
+      }
+    },
+    {
+      "nombre": "360: reproductor error sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "360: Reintentar del reproductor repite la carga",
+      "ok": true,
+      "detalle": {
+        "antes": 1,
+        "despues": 2
+      }
+    },
+    {
+      "nombre": "360: cajón error con título",
+      "ok": true,
+      "detalle": "No se pudo cargar el historial"
+    },
+    {
+      "nombre": "360: cajón error sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "360: Reintentar del cajón ≥44 px",
+      "ok": true,
+      "detalle": {
+        "x": 101,
+        "y": 175,
+        "w": 103.72,
+        "h": 44,
+        "bottom": 218.59,
+        "texto": "Reintentar"
+      }
+    },
+    {
+      "nombre": "360: velo del cajón con --scrim-strong",
+      "ok": true,
+      "detalle": "rgba(0, 0, 0, 0.75)"
+    },
+    {
+      "nombre": "360: Reintentar del cajón repite la carga",
+      "ok": true,
+      "detalle": {
+        "antes": 1,
+        "despues": 2
+      }
+    },
+    {
+      "nombre": "360: cajón vacío con texto",
+      "ok": true,
+      "detalle": "Aún no hay nada que retomar."
+    },
+    {
+      "nombre": "360: cajón vacío sin overflow",
+      "ok": true,
+      "detalle": 0
+    },
+    {
+      "nombre": "360: cajón con 3 esqueletos",
+      "ok": true,
+      "detalle": 3
+    },
+    {
+      "nombre": "360: esqueleto conserva 48×68 y líneas 12/10/4",
+      "ok": true,
+      "detalle": [
+        "48×68",
+        "166.39×12",
+        "104×10",
+        "208×4"
+      ]
+    },
+    {
+      "nombre": "reduced-motion: Btn sin transición",
+      "ok": true,
+      "detalle": "1e-05s / none"
+    },
+    {
+      "nombre": "reduced-motion: esqueleto sin animación",
+      "ok": true,
+      "detalle": "none"
+    },
+    {
+      "nombre": "0 literales de color en *.svelte",
+      "ok": true,
+      "detalle": {
+        "hex": 0,
+        "rgb": 0,
+        "archivos": []
+      }
+    }
+  ],
+  "capturas": [
+    "regresion_360.png",
+    "regresion_390.png",
+    "regresion_768.png",
+    "regresion_1280.png",
+    "home_error_360.png",
+    "home_error_1280.png",
+    "detalle_error_360.png",
+    "reproductor_cargando_360.png",
+    "reproductor_error_360.png",
+    "cajon_error_360.png",
+    "cajon_vacio_360.png",
+    "cajon_cargando_360.png"
+  ],
+  "errores": []
+}

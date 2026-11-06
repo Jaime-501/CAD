@@ -26,15 +26,17 @@
   import FilaAnimes from './FilaAnimes.svelte';
   import FilaContinuar from './FilaContinuar.svelte';
   import GridFavoritos from './GridFavoritos.svelte';
+  import VistaHistorial from './VistaHistorial.svelte';
   import Btn from './Btn.svelte';
   import EstadoVista from './EstadoVista.svelte';
   import { favoritos, cargarFavoritos } from './favoritos';
+  import { cargarHistorialCompleto } from './historial';
   import { cargarProveedor, cargarTodo, home, PROVEEDORES_HOME } from './home';
   import { isNarrow, pestanaHome } from './ui';
 
   export let onAbrir: (a: models.Anime) => void;
 
-  type Pestana = 'descubrir' | 'favoritos';
+  type Pestana = 'descubrir' | 'favoritos' | 'historial';
 
   /**
    * Pestaña visible: la comparte el store `pestanaHome` (T73), así que ya NO se
@@ -44,10 +46,15 @@
   $: pestana = $pestanaHome;
   let tabDescubrir: HTMLButtonElement;
   let tabFavoritos: HTMLButtonElement;
+  let tabHistorial: HTMLButtonElement;
 
   onMount(() => {
     const estadoActual = get(home);
     if (PROVEEDORES_HOME.some((p) => !(p.id in estadoActual))) cargarTodo();
+    // T107: al volver del detalle/reproductor el Home se remonta; si la
+    // pestaña Historial sigue activa, se recarga (no hay hook que tocar en
+    // App.svelte). También cubre entrar directamente con esa pestaña.
+    if (get(pestanaHome) === 'historial') void cargarHistorialCompleto();
   });
 
   /** "Actualizar" deshabilitado mientras algún proveedor tenga la petición en curso. */
@@ -62,11 +69,12 @@
   function seleccionar(destino: Pestana): void {
     pestanaHome.set(destino);
     if (destino === 'favoritos') void cargarFavoritos();
+    if (destino === 'historial') void cargarHistorialCompleto();
   }
 
   /** Flechas ← → y Inicio/Fin entre pestañas (patrón ARIA de *tabs*). */
   function alTeclar(e: KeyboardEvent, actual: Pestana): void {
-    const orden: Pestana[] = ['descubrir', 'favoritos'];
+    const orden: Pestana[] = ['descubrir', 'favoritos', 'historial'];
     const i = orden.indexOf(actual);
     let j = -1;
     if (e.key === 'ArrowRight') j = (i + 1) % orden.length;
@@ -75,7 +83,12 @@
     else if (e.key === 'End') j = orden.length - 1;
     else return;
     e.preventDefault();
-    const ref = orden[j] === 'descubrir' ? tabDescubrir : tabFavoritos;
+    const ref =
+      orden[j] === 'descubrir'
+        ? tabDescubrir
+        : orden[j] === 'favoritos'
+          ? tabFavoritos
+          : tabHistorial;
     ref.focus();
     seleccionar(orden[j]);
   }
@@ -111,6 +124,20 @@
         on:keydown={(e) => alTeclar(e, 'favoritos')}
       >
         <span aria-hidden="true">★</span> Favoritos ({$favoritos.length})
+      </button>
+      <button
+        type="button"
+        class="pestana"
+        role="tab"
+        id="pestana-historial"
+        aria-controls="panel-historial"
+        aria-selected={pestana === 'historial' ? 'true' : 'false'}
+        tabindex={pestana === 'historial' ? 0 : -1}
+        bind:this={tabHistorial}
+        on:click={() => seleccionar('historial')}
+        on:keydown={(e) => alTeclar(e, 'historial')}
+      >
+        Historial
       </button>
     </div>
   {/if}
@@ -183,6 +210,16 @@
       <h2>Favoritos ({$favoritos.length})</h2>
     {/if}
     <GridFavoritos {onAbrir} />
+  </div>
+
+  <div
+    id="panel-historial"
+    role={$isNarrow ? undefined : 'tabpanel'}
+    aria-labelledby={$isNarrow ? undefined : 'pestana-historial'}
+    class="panel"
+    class:inactivo={pestana !== 'historial'}
+  >
+    <VistaHistorial />
   </div>
 </section>
 

@@ -9,8 +9,9 @@
  *   Por defecto `false`.
  * - `isNarrow`: modo estrecho (< 900 px) vía `matchMedia`, con listener de
  *   cambios y limpieza al soltar el último suscriptor (readable).
- * - `pestanaHome`: pestaña activa del Home (`'descubrir' | 'favoritos'`), que
- *   comparten `VistaInicio` y la barra inferior (T73); no se persiste.
+ * - `pestanaHome`: pestaña activa del Home (`'descubrir' | 'favoritos' |
+ *   'historial'`), que comparten `VistaInicio` y la barra inferior (T73); no se
+ *   persiste. `'historial'` se añade en T107.
  * - `limpiarBusqueda`: contador que, al subir, pide a `VistaBusqueda` vaciar su
  *   `texto` local (T73); no se persiste.
  */
@@ -39,7 +40,7 @@ sidebarCollapsed.subscribe((valor) => {
 export const drawerOpen = writable<boolean>(false);
 
 /** T73: pestaña activa del Home, compartida con la barra inferior. */
-export const pestanaHome = writable<'descubrir' | 'favoritos'>('descubrir');
+export const pestanaHome = writable<'descubrir' | 'favoritos' | 'historial'>('descubrir');
 
 /** T73: al subir, `VistaBusqueda` vacía su `texto` local (contador). */
 export const limpiarBusqueda = writable(0);

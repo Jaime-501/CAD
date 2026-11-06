@@ -10,7 +10,16 @@
  *       --bundle --platform=node --format=cjs --outfile=/tmp/historial.test.js \
  *       && node /tmp/historial.test.js"
  */
-import { agruparPorSerie, claveDe, proveedorDe } from './historial';
+import {
+  agruparPorSerie,
+  claveDe,
+  formatearTiempo,
+  fraccionProgreso,
+  numeroDeEpisodio,
+  proveedorDe,
+  seleccionDeEpisodio,
+  tituloVisible,
+} from './historial';
 import type { models } from './api';
 
 let comprobaciones = 0;
@@ -157,5 +166,101 @@ comprueba('agruparPorSerie vacío', agruparPorSerie([]), []);
   comprueba('agruparPorSerie no duplica: sello max', s[0].updated_at, 90);
   comprueba('agruparPorSerie no duplica: episodios desc', episodios(s), [[2, 1]]);
 }
+
+// numeroDeEpisodio: campo, respaldo por id, película y vacío.
+comprueba('numeroDeEpisodio usa episode_number', numeroDeEpisodio(progreso({ episode_number: 3 })), 'Ep 3');
+comprueba(
+  'numeroDeEpisodio cae al id',
+  numeroDeEpisodio(
+    progreso({ episode_number: 0, episode_id: 'jkanime:bleach:episode:7' })
+  ),
+  'Ep 7'
+);
+comprueba(
+  'numeroDeEpisodio película',
+  numeroDeEpisodio(progreso({ episode_number: 0, episode_id: 'jkanime:bleach:movie' })),
+  'Película'
+);
+comprueba(
+  'numeroDeEpisodio sin datos',
+  numeroDeEpisodio(progreso({ episode_number: 0, episode_id: 'jkanime:bleach:other:1' })),
+  ''
+);
+
+// tituloVisible: título guardado o slug humanizado.
+comprueba('tituloVisible usa anime_title', tituloVisible(progreso({ anime_title: 'Bleach' })), 'Bleach');
+comprueba(
+  'tituloVisible humaniza el slug',
+  tituloVisible(progreso({ anime_title: '', anime_id: 'one-piece' })),
+  'One piece'
+);
+
+// formatearTiempo: m:ss, h:mm:ss y entradas inválidas.
+comprueba('formatearTiempo 0', formatearTiempo(0), '0:00');
+comprueba('formatearTiempo 65', formatearTiempo(65), '1:05');
+comprueba('formatearTiempo 3661', formatearTiempo(3661), '1:01:01');
+comprueba('formatearTiempo negativo', formatearTiempo(-1), '0:00');
+comprueba('formatearTiempo NaN', formatearTiempo(Number.NaN), '0:00');
+
+// fraccionProgreso: visto, sin duración, proporción y límites.
+comprueba(
+  'fraccionProgreso visto',
+  fraccionProgreso(progreso({ is_watched: true, current_time: 10, total_duration: 100 })),
+  1
+);
+comprueba(
+  'fraccionProgreso sin duración',
+  fraccionProgreso(progreso({ is_watched: false, current_time: 10, total_duration: 0 })),
+  0
+);
+comprueba(
+  'fraccionProgreso proporción',
+  fraccionProgreso(progreso({ is_watched: false, current_time: 30, total_duration: 60 })),
+  0.5
+);
+comprueba(
+  'fraccionProgreso recorta a 1',
+  fraccionProgreso(progreso({ is_watched: false, current_time: 120, total_duration: 60 })),
+  1
+);
+
+// seleccionDeEpisodio: forma exacta que consume `navegarA('reproductor', …)`.
+comprueba(
+  'seleccionDeEpisodio completa',
+  seleccionDeEpisodio(
+    progreso({
+      provider: 'jkanime',
+      anime_id: 'bleach',
+      anime_title: 'Bleach',
+      episode_id: 'jkanime:bleach:episode:4',
+      episode_number: 4,
+    })
+  ),
+  {
+    provider: 'jkanime',
+    animeID: 'bleach',
+    title: 'Bleach',
+    episodeID: 'jkanime:bleach:episode:4',
+    episodeNumber: 4,
+  }
+);
+comprueba(
+  'seleccionDeEpisodio infiere proveedor',
+  seleccionDeEpisodio(progreso({ provider: '', episode_id: 'animeav1:bleach:episode:2' })).provider,
+  'animeav1'
+);
+comprueba(
+  'seleccionDeEpisodio omite número 0',
+  seleccionDeEpisodio(
+    progreso({ episode_number: 0, episode_id: 'jkanime:bleach:movie' })
+  ),
+  {
+    provider: 'jkanime',
+    animeID: 'bleach',
+    title: 'Bleach',
+    episodeID: 'jkanime:bleach:movie',
+    episodeNumber: undefined,
+  }
+);
 
 console.log(`OK (${comprobaciones} comprobaciones)`);
