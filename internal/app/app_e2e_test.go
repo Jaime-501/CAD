@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"miapp/internal/cache"
+	"miapp/internal/db"
 	"miapp/internal/httpx"
 	"miapp/internal/logx"
 	"miapp/internal/models"
@@ -1075,7 +1076,7 @@ func TestE2EFlujoCompletoOffline(t *testing.T) {
 	if len(todo) != 1 {
 		t.Errorf("historial entero: %d registros; se esperaba 1", len(todo))
 	}
-	archivoHistorial := filepath.Join(dirHistorial, "historial.json")
+	archivoHistorial := filepath.Join(dirHistorial, db.NombreArchivoDB)
 	if info, err := os.Stat(archivoHistorial); err != nil {
 		t.Errorf("el historial no se escribió en %s: %v", archivoHistorial, err)
 	} else {

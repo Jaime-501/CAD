@@ -1,10 +1,10 @@
-    # PROGRESO — Comfort Anime Desktop (T01–T100 hechas)
+    # PROGRESO — Comfort Anime Desktop (T01–T101 hechas)
 
 > Este archivo es la **memoria entre sesiones**. Cada sesión lo lee al inicio y lo actualiza al final.
 > Reglas y layout: `tareas/00_REGLAS.md`. Detalle de cada tarea: `tareas/Txx.md`.
 > Firmas reales por paquete: `docs/firmas/<paquete>.md` · Bitácora, desviaciones históricas y pendientes cerrados: `docs/BITACORA.md`.
 > **Si una firma de `docs/firmas` no coincide con el código, manda el código (`go doc`).**
-> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.5.1 preparada** (T1–T98, rama `chore/higiene-v1.5`, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). **v1.6.0 en curso**: T99–T100 hechas y T101–T105 pendientes (`tareas/v1.6_PLAN.md`). Siguiente trabajo sin ficha: ver "Pendientes activos".
+> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.5.1 preparada** (T1–T98, rama `chore/higiene-v1.5`, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). **v1.6.0 en curso**: T99–T101 hechas y T102–T105 pendientes (`tareas/v1.6_PLAN.md`). Siguiente trabajo sin ficha: ver "Pendientes activos".
 
 ## Protocolo de sesión
 
@@ -87,7 +87,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T98 | Cierre de la v1.5.1 (versión, CHANGELOG, docs y regla T90) | T95–T97b |
 | [x] | T99 | Dependencia `modernc.org/sqlite` (Go puro, sin CGO) | — |
 | [x] | T100 | Base SQLite en `internal/db`: conexión, PRAGMAs, corrupción y `migrations.go` 🔒 | T99 |
-| [ ] | T101 | Repositorios SQLite `watch_progress` y `favorites` (corte interno de `DB` y `Favorites`) 🔒 | T100 |
+| [x] | T101 | Repositorios SQLite `watch_progress` y `favorites` (corte interno de `DB` y `Favorites`) 🔒 | T100 |
 | [ ] | T102 | Importador automático transaccional JSON → SQLite (`Zero Data Loss` + `.bak`) 🔒 | T101 |
 | [ ] | T103 | Caché persistente L2 en SQLite (`repository_cache.go`: Home y Detalle completo) 🔒 | T101 |
 | [ ] | T104 | Integración en `internal/app/nucleo.go`: conexión única, caché L1+L2 y cierre WAL en `Cerrar` 🔒 | T102, T103 |
@@ -108,6 +108,13 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `internal/db/sqlite.go` (nuevo), `internal/db/migrations.go` (nuevo), `internal/db/migrations_test.go` (nuevo), `docs/firmas/db.md`, `PROGRESO.md`. `internal/db/driver_sqlite.go` se mantuvo intacto; `db.go` y `favoritos.go` no se tocaron.
 - **Desviaciones:** ninguna de contrato. Detalle de implementación: antes de renombrar `comfort_anime.db` a `.bak` se elimina un `.bak` previo (en Windows `os.Rename` falla si el destino existe) y los sidecars `-wal`/`-shm` se renombran a `.bak` (o se limpian si el rename falla) después de cerrar la conexión; la versión futura (`user_version > EsquemaActual`) se devuelve como error en español sin tratarse como corrupción.
 - **Pendientes:** listo para **T101** (repositorios SQLite de `watch_progress` y `favorites`); `abrirSQLite`, `cerrarSQLite` y `migrarEsquema` quedan disponibles en el paquete `db` y el esquema v1 ya se crea al abrir.
+
+### T101 — Repositorios SQLite `watch_progress` y `favorites`
+
+- **Resultado:** `gofmt -l .` sin salida; `go vet ./...` y `go vet -tags integration ./...` en verde; `go build ./...` en verde; `go test -race -count=1 ./...` con todos los paquetes `ok`; `CGO_ENABLED=0 go test -count=1 ./internal/db/...` → `ok`. Recuento real: **443 `--- PASS` de primer nivel (731 con subtests)** antes → **443 (731)** después (sin tests nuevos; los 51 de `internal/db` son los 43 originales + 8 de T100, todos verdes con `-race`). `internal/app/app_e2e_test.go` también en verde.
+- **Archivos tocados:** `internal/db/db.go`, `internal/db/repository_progress.go` (nuevo), `internal/db/repository_favorites.go` (nuevo), `internal/db/favoritos.go` (eliminado: su contenido pasó a `repository_favorites.go`), `internal/db/db_test.go`, `internal/db/historial_reciente_test.go`, `internal/db/favoritos_test.go`, `internal/app/app_e2e_test.go` (solo línea 1078 → `db.NombreArchivoDB`), `docs/firmas/db.md`, `PROGRESO.md`.
+- **Desviaciones / ajustes de tests:** (1) **Gotcha SQLite para T102+:** `current_time` es palabra clave (`CURRENT_TIME`); un `SELECT current_time` devuelve la hora como texto. Todas las consultas nuevas citan `"current_time"` (también en `INSERT`/`ON CONFLICT` del repositorio y en el helper de test); no se tocó el esquema de `migrations.go`. (2) `TestArchivoVacioYEInexistenteEmpiezanVacios` («no existe») y `TestFavoritosInicialVacio`: `Open`/`OpenFavorites` ahora sí inicializan `comfort_anime.db` con el esquema v1 al abrir, así que ya no queda el directorio vacío; las aserciones comprueban base creada, 0 registros y ausencia de `.bak`. (3) `TestDeleteAnimeInexistenteDevuelveCeroSinError`: el subtest «sin registros no crea el archivo» conserva el nombre pero ahora comprueba que el no-op no crea `.bak` ni registros (la base ya existe tras `Open`); el subtest «con registros» compara bytes de `comfort_anime.db`. (4) `TestAddNuevoDevuelveTrueYPersiste` ya no exige JSON indentado (verifica reabriendo), `TestFavoritosEscrituraAtomicaNoDejaTemporales` verifica el orden de `List` (`AddedAt` desc: anime-3, anime-1) y `TestFavoritosYHistorialConviveEnMismoDirectorio` comprueba las tablas `watch_progress` y `favorites` dentro de `comfort_anime.db`. (5) `favoritos_test.go`: `abrirFavoritos` y las aperturas directas del test de corrupción registran `Close` para liberar WAL en Windows. (6) Mismo comportamiento de contrato T22/T41/T42 (solo cambia el motor a SQLite; `favoritos.go` desaparece sin código JSON muerto).
+- **Pendientes:** listo para **T102** (importador transaccional JSON → SQLite; recordar citar `"current_time"` al insertar) y **T103** (caché L2); `DB.Favorites()` comparte ya la misma `*sql.DB` de `DB` para T104, mientras `OpenFavorites` mantiene su propia conexión para compatibilidad y tests. `DB.Close()` vacía WAL y cierra; `Favorites.Close()` solo cierra en instancias de `OpenFavorites` (no-op sobre `DB.Favorites()`).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 

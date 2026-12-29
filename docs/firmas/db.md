@@ -11,6 +11,7 @@
 - `### T41 — db` → creado por **T41** (historial con fecha, `LastPerAnime` y borrados por anime/proveedor/todo).
 - `### T42 — db favoritos` → creado por **T42** (almacén de favoritos en `favoritos.json`).
 - `### T100 — db sqlite base` → creado por **T100** (conexión SQLite, PRAGMAs, corrupción, migraciones de esquema y `cierre` limpio de WAL).
+- `### T101 — db repositorios SQLite` → creado por **T101** (repositorios SQLite de `watch_progress` y `favorites`; `DB` y `Favorites` dejan el JSON).
 
 ---
 
@@ -110,3 +111,27 @@ Infraestructura SQLite de `internal/db` agregada **sin tocar `db.go` ni `favorit
 - `func cerrarSQLite(sqlDB *sql.DB) error` (no exportada) — best-effort `PRAGMA wal_checkpoint(TRUNCATE);` + `sqlDB.Close()` (nil es no-op).
 - `func migrarEsquema(sqlDB *sql.DB) error` (no exportada) — lee `PRAGMA user_version`; `> EsquemaActual` ⇒ `fmt.Errorf("versión de esquema SQLite %d no soportada (máxima %d)", version, EsquemaActual)`; `< 1` crea en una transacción (`tx := sqlDB.Begin()`) las **4 tablas** (`app_meta`, `watch_progress`, `favorites`, `http_cache`) y los **4 índices** (`idx_watch_progress_anime_seq`, `idx_watch_progress_provider_anime_recency`, `idx_favorites_added_at`, `idx_http_cache_expires_at`) exactos de `tareas/v1.6_PLAN.md` §2 y fija `PRAGMA user_version = 1;` antes del `tx.Commit()`; idempotente al reabrir una BD en versión 1.
 - **Tests** (`internal/db/migrations_test.go`, 8 top-level nuevos): `TestAbrirSQLiteDirectorioVacioFalla` · `TestAbrirSQLiteConfiguraPragmasObligatorios` · `TestMigracionesCreanTablasIndicesYUserVersion1` · `TestMigracionesSonIdempotentesAlReabrir` · `TestMigracionesRechazanUserVersionFutura` · `TestAbrirSQLiteArchivoCorruptoSeRespaldaABakYRecreaLimpio` · `TestAbrirSQLiteRutaConEspaciosYCaracteresEspeciales` · `TestConstraintsDeTablasSQLite` (7 subtests: vacíos en `watch_progress`/`favorites`/`http_cache`, `is_watched` fuera de 0/1 y `kind` inválido). `internal/db`: **43 → 51** tests top-level; suite completa: **435 → 443** top-level (**716 → 731** con subtests).
+
+---
+
+### T101 — db repositorios SQLite
+
+Corte interno de `DB` y `Favorites` a SQLite (T101). Las firmas públicas de T22/T41/T42 **no cambian**; desaparece el motor JSON y `favoritos.go` se elimina (su contenido va a `repository_favorites.go`). Archivos: `db.go`, `repository_progress.go` (nuevo), `repository_favorites.go` (nuevo).
+
+- `type DB struct { /* opaco */ }` — ahora posee `*sql.DB` (de `abrirSQLite(dir)`, una única conexión compartida), `now func() time.Time` (reloj inyectable, `time.Now` por defecto) y `cerrado bool` bajo `sync.Mutex`. Ya no hay `dir`, `ruta`, `registros`, `indice`, `cargar`, `escribir`, `respaldar`, `borrar`, `reindexar` ni `mejorQue`.
+- `func Open(dir string) (*DB, error)` — delega en `abrirSQLite(dir)` + `migrarEsquema` (T100): `dir == ""` ⇒ `ErrDirectorioVacio`; crea `dir` y `comfort_anime.db` con esquema v1; archivo corrupto ⇒ `.bak` + base limpia sin error. `Close` es idempotente, marca `cerrado` y llama a `cerrarSQLite(sqlDB)`; después `SaveProgress`/`GetProgress`/`DeleteAnime`/`DeleteProvider`/`Clear` devuelven `ErrCerrado` y `LastPerAnime` devuelve `[]models.WatchProgress{}` no nil.
+- **Progreso** (mismas firmas que T22/T41):
+  - `SaveProgress`: valida `AnimeID`/`EpisodeID`, normaliza (`NaN`/`±Inf` → 0 y recalcula `IsWatched` con `UmbralIsWatched`), sella `UpdatedAt` solo si viene 0, rellena `Provider` con `ProviderName()` si viene vacío y hace `INSERT ... ON CONFLICT(anime_id, episode_id) DO UPDATE` (conserva el `id` de primera inserción).
+  - `GetProgress(animeID)`: `WHERE anime_id = ?` si hay filtro; `ORDER BY id ASC`; slice no nil.
+  - `LastPerAnime()`: window function `ROW_NUMBER() OVER (PARTITION BY eff_provider, anime_id ORDER BY updated_at DESC, episode_number DESC, episode_id DESC)` con `eff_provider = CASE WHEN provider <> '' THEN provider WHEN instr(episode_id, ':') > 0 THEN substr(episode_id, 1, instr(episode_id, ':') - 1) ELSE '' END`; filtra `rn = 1` y ordena `updated_at DESC, eff_provider ASC, anime_id ASC`.
+  - `DeleteAnime`/`DeleteProvider`/`Clear`: usan la misma expresión de proveedor efectivo y devuelven `int(res.RowsAffected())`; cerrado ⇒ `(0, ErrCerrado)`.
+  - **Gotcha SQLite (importante para T102+)**: `current_time` es palabra clave (`CURRENT_TIME`) y en un `SELECT` sin comillas devuelve la hora (`"HH:MM:SS"`) en vez de la columna. Todas las consultas de `repository_progress.go` citan `"current_time"` (también en el `INSERT`/`ON CONFLICT`); el esquema de `migrations.go` no se tocó.
+  - Helpers puros en `repository_progress.go`: `normalizar`, `esVisto`, `fino` (los mismos de T22); `escanearProgreso` centraliza el `Scan` de las 10 columnas.
+- **Favoritos** (mismas firmas que T42 + `Close`):
+  - `type Favorites struct { /* opaco */ }` — `sqlDB` compartido, `propietario bool`, `dueno *DB` (solo en solitario), `now func() time.Time` y `sync.Mutex`.
+  - `func (d *DB) Favorites() *Favorites` — vista sobre la **misma** `*sql.DB` de `d`, con `propietario = false` y reloj ligado a `d.reloj()`; su `Close()` es no-op.
+  - `func OpenFavorites(dir string) (*Favorites, error)` — abre su propio `*DB` (`Open(dir)`, `propietario = true`, `dueno = d`); `dir == ""` ⇒ `ErrDirectorioVacio`; `Close()` cierra ese `*DB` (idempotente) y es no-op si cuelga de `(*DB).Favorites()`. `f.now` sigue siendo inyectable en tests.
+  - `Add`: exige `Provider`/`AnimeID` no vacíos (error `"el favorito necesita provider y anime_id"`), transacción corta: si existe `(provider, anime_id)` actualiza `title`/`cover_url` sin tocar `added_at` y devuelve `(false, nil)`; si no existe sella `AddedAt` con `f.reloj().Unix()` cuando viene 0 e inserta, devolviendo `(true, nil)`.
+  - `Remove`: `DELETE ... WHERE provider = ? AND anime_id = ?` → `RowsAffected() > 0`; `Has`: `SELECT 1 ... LIMIT 1`; `List`: `ORDER BY added_at DESC, (provider || ':' || anime_id) ASC`, slice no nil.
+  - Tabla SQLite `favorites` (`PRIMARY KEY (provider, anime_id)`), consultas 100 % parametrizadas.
+- **Tests**: los 51 tests top-level de `internal/db` pasan sin añadir nombres nuevos (los 43 originales + 8 de T100); se adaptaron solo aserciones de archivo físico/JSON: `db_test.go` (`TestArchivoCorruptoSeRespaldadoYEmpiezaVacio`, `TestArchivoVacioYEInexistenteEmpiezanVacios`), `historial_reciente_test.go` (`escribirHistorialViejo` ahora inserta filas con `d.sqlDB.Exec` con `provider = ''`/`updated_at = 0`; subtest de no-op sobre `NombreArchivoDB`), `favoritos_test.go` (cleanup `Close` en `abrirFavoritos`, corrupción sobre `NombreArchivoDB`, persistencia/orden vía reapertura/`List`) y `internal/app/app_e2e_test.go` línea 1078 (`db.NombreArchivoDB`). Suite completa: **443 top-level / 731 con subtests** (sin cambio de recuento).
