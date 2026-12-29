@@ -1,10 +1,10 @@
-    # PROGRESO — Comfort Anime Desktop (T01–T103 hechas)
+    # PROGRESO — Comfort Anime Desktop (T01–T104 hechas)
 
 > Este archivo es la **memoria entre sesiones**. Cada sesión lo lee al inicio y lo actualiza al final.
 > Reglas y layout: `tareas/00_REGLAS.md`. Detalle de cada tarea: `tareas/Txx.md`.
 > Firmas reales por paquete: `docs/firmas/<paquete>.md` · Bitácora, desviaciones históricas y pendientes cerrados: `docs/BITACORA.md`.
 > **Si una firma de `docs/firmas` no coincide con el código, manda el código (`go doc`).**
-> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.5.1 preparada** (T1–T98, rama `chore/higiene-v1.5`, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). **v1.6.0 en curso**: T99–T103 hechas y T104–T105 pendientes (`tareas/v1.6_PLAN.md`). Siguiente trabajo sin ficha: ver "Pendientes activos".
+> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.5.1 preparada** (T1–T98, rama `chore/higiene-v1.5`, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). **v1.6.0 en curso**: T99–T104 hechas y T105 pendiente (`tareas/v1.6_PLAN.md`). Siguiente trabajo sin ficha: ver "Pendientes activos".
 
 ## Protocolo de sesión
 
@@ -90,7 +90,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T101 | Repositorios SQLite `watch_progress` y `favorites` (corte interno de `DB` y `Favorites`) 🔒 | T100 |
 | [x] | T102 | Importador automático transaccional JSON → SQLite (`Zero Data Loss` + `.bak`) 🔒 | T101 |
 | [x] | T103 | Caché persistente L2 en SQLite (`repository_cache.go`: Home y Detalle completo) 🔒 | T101 |
-| [ ] | T104 | Integración en `internal/app/nucleo.go`: conexión única, caché L1+L2 y cierre WAL en `Cerrar` 🔒 | T102, T103 |
+| [x] | T104 | Integración en `internal/app/nucleo.go`: conexión única, caché L1+L2 y cierre WAL en `Cerrar` 🔒 | T102, T103 |
 | [ ] | T105 | Verificación integral, build Windows `.exe` sin CGO y cierre v1.6.0 (regla T90) | T99–T104 |
 
 ## Notas v1.6 (T99–T105)
@@ -129,6 +129,13 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `internal/db/repository_cache.go` (nuevo), `internal/db/cache_sql_test.go` (nuevo), `internal/db/db.go` (solo `Cache()` y `PruneExpired()` best-effort al final de `Open`; se respetó `importarJSONLegado` y su cierre de `sqlDB`), `docs/firmas/db.md`, `PROGRESO.md`.
 - **Desviaciones:** ninguna de contrato. Detalle de implementación: `CacheStore` comparte `d.mu`, `sqlDB`, `cerrado` y el reloj de `*DB`; todas las operaciones bloquean `d.mu` (serializa también el test de concurrencia `-race`); `leerPayload` usa `QueryRow().Scan` (cierra la fila) antes de cualquier `DELETE`, evitando bloquear el pool de una conexión; la limpieza de entradas caducadas/corruptas en lectura es best-effort con `slog.Warn` si el `DELETE` fallara; en `TestCacheSQLPruneExpiredLimpiaAlReabrir` se siembran fechas relativas a `time.Now()` real porque `Open` ejecuta `PruneExpired` con el reloj real.
 - **Pendientes:** listo para **T104** (integración en `internal/app/nucleo.go`: conexión única, caché L1+L2 y cierre WAL en `Cerrar`); `DB.Cache()` expone `GetHome/SetHome/GetDetail/SetDetail/DeleteDetail/PruneExpired` con reloj inyectable y sin persistir jamás `VideoSource` (Regla 9).
+
+### T104 — Integración SQLite y caché L2 en el núcleo
+
+- **Resultado:** `gofmt -l .` sin salida; `go vet ./...` y `go vet -tags integration ./...` en verde; `go build ./...` en verde; `go test -race -count=1 ./...` con todos los paquetes `ok`; `CGO_ENABLED=0 go test -count=1 ./internal/db/...` → `ok`; `go list -deps ./internal/app | grep wailsapp` vacío (`P2`); `TestNucleoPortableSinWailsNiRutasDeUsuario` → PASS (`P2`/`P3`); `git diff app.go main.go frontend/` vacío. Recuento real: **459 `--- PASS` de primer nivel (747 con subtests)** antes → **465 (755)** después (**+6 tests nuevos** y +2 subtests en `internal/app/nucleo_sqlite_test.go`).
+- **Archivos tocados:** `internal/app/nucleo.go`, `internal/app/nucleo_sqlite_test.go` (nuevo), `docs/firmas/app.md`, `PROGRESO.md`. `internal/app/app_e2e_test.go` no necesitó cambios (ambos E2E offline siguen clavados en verde).
+- **Desviaciones:** ninguna de contrato. Detalle de implementación: `lote(ctx, st, proveedor, id)` recibe ahora `proveedor` (único call site en `nucleo.go`) para persistir/borrar con la clave canónica `(proveedor, id)`; `cacheSQLAbierta()` suelta `n.mu` antes de cualquier llamada a SQLite; `Home` y `Detalle` ignoran `db.ErrCerrado` al leer/escribir L2 y degradan silenciosamente a memoria/red.
+- **Pendientes:** listo para **T105** (verificación integral, build Windows `.exe` sin CGO y cierre v1.6.0 según regla T90).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 

@@ -153,12 +153,16 @@ type Nucleo struct {
 	// abra (antes de arrancar o si su apertura falló). cerrar NO lo borra,
 	// así que un guardado tardío ve db.ErrCerrado y no una carrera.
 	historial *db.DB
-	// favoritos se abre en arrancar con db.OpenFavorites sobre el MISMO
-	// directorio que el historial (T42/T45); nil mientras no abra (antes de
-	// arrancar, fallo de apertura o núcleo sin directorio de datos). No se
-	// cierra en cerrar: db.Favorites no tiene Close (cada Add/Remove ya
-	// escribió a disco).
+	// favoritos comparte la misma conexión *sql.DB que historial (T104),
+	// obtenida de una única llamada a db.Open en Arrancar; nil mientras no
+	// abra (antes de arrancar, fallo de apertura o núcleo sin directorio de
+	// datos). Se cierra junto con historial al llamar a h.Close() en Cerrar().
 	favoritos *db.Favorites
+	// cacheSQL es la caché persistente L2 (SQLite http_cache) sobre la misma
+	// conexión *sql.DB que historial y favoritos (T103/T104). nil mientras no
+	// abra; Cerrar NO lo borra para que operaciones tardías ignoren
+	// db.ErrCerrado y degraden silenciosamente a memoria/red.
+	cacheSQL *db.CacheStore
 
 	// muHome protege home: las secciones del Home por proveedor (T45). Es un
 	// caché PROPIO del núcleo con la misma clave (cache.Clave("home", p)) y
@@ -250,18 +254,13 @@ func (n *Nucleo) Arrancar(emis Emisor) error {
 
 	n.cacheLocal.Arrancar()
 
-	if h, err := db.Open(n.rutaHistorial); err != nil {
-		slog.Warn("la app sigue sin historial de visualización", "err", err)
+	if almacen, err := db.Open(n.rutaHistorial); err != nil {
+		slog.Warn("la app sigue sin base de datos local (historial, favoritos y caché L2 desactivados)", "err", err)
 	} else {
 		n.mu.Lock()
-		n.historial = h
-		n.mu.Unlock()
-	}
-	if favs, err := db.OpenFavorites(n.rutaHistorial); err != nil {
-		slog.Warn("la app sigue sin favoritos", "err", err)
-	} else {
-		n.mu.Lock()
-		n.favoritos = favs
+		n.historial = almacen
+		n.favoritos = almacen.Favorites()
+		n.cacheSQL = almacen.Cache()
 		n.mu.Unlock()
 	}
 
@@ -403,16 +402,37 @@ func (n *Nucleo) Detalle(ctx context.Context, proveedor, id string) (DetalleResu
 		n.cacheLocal.Delete(clave)
 	}
 
+	if cSQL := n.cacheSQLAbierta(); cSQL != nil {
+		if guardado, ok, err := cSQL.GetDetail(proveedor, id); err == nil && ok {
+			n.cacheLocal.Set(clave, guardado.Detail)
+			n.cacheLocal.Append(clave, guardado.Episodes)
+			n.cacheLocal.MarkComplete(clave)
+			n.soltarStreamDistinto(clave)
+			n.emitirCompleto(ctx, id, "")
+			if e, ok := n.cacheLocal.Get(clave); ok {
+				return detalleDesdeCache(e), nil
+			}
+			return detalleDesdeCache(cache.Entrada{
+				Detail:   guardado.Detail,
+				Episodes: guardado.Episodes,
+				Complete: true,
+			}), nil
+		} else if err != nil && !errors.Is(err, db.ErrCerrado) {
+			slog.Warn("no pude leer el detalle de la caché SQLite", "provider", proveedor, "anime_id", id, "err", err)
+		}
+	}
+
 	// Falta: stream nuevo. Cancela el de OTRO anime (y borra su entrada
 	// incompleta); para el mismo anime esto no se llega a ejecutar nunca.
 	streamCtx, st := n.iniciarStream(ctx, clave)
 
 	if estream, ok := p.(scraper.EpisodeStreamer); ok {
-		det, eps, err := estream.StreamAnimeDetails(streamCtx, id, n.lote(streamCtx, st, id))
+		det, eps, err := estream.StreamAnimeDetails(streamCtx, id, n.lote(streamCtx, st, proveedor, id))
 		if err != nil {
 			st.cancel()
 			n.liberarStream(st)
 			n.cacheLocal.Delete(clave)
+			n.borrarDetalleSQLite(proveedor, id)
 			return DetalleResultado{}, errorDeDetalle(proveedor, err)
 		}
 		// El stream pudo haber cerrado con error (lote Done con Err) mientras
@@ -421,6 +441,7 @@ func (n *Nucleo) Detalle(ctx context.Context, proveedor, id string) (DetalleResu
 			st.cancel()
 			n.liberarStream(st)
 			n.cacheLocal.Delete(clave)
+			n.borrarDetalleSQLite(proveedor, id)
 			return DetalleResultado{Detail: det, Episodes: eps}, nil
 		}
 		// Solo el detalle y la primera tanda: los lotes que hayan llegado
@@ -430,9 +451,13 @@ func (n *Nucleo) Detalle(ctx context.Context, proveedor, id string) (DetalleResu
 		n.cacheLocal.Set(clave, det)
 		n.cacheLocal.Append(clave, eps)
 		// Relectura tras escribir: si el cierre con Err llegó en paralelo,
-		// aquí no queda nada de ese stream.
+		// aquí no queda nada de ese stream. Si ya llegó Done sin error,
+		// persistimos la entrada completa en L2.
 		if st.fallo.Load() {
 			n.cacheLocal.Delete(clave)
+			n.borrarDetalleSQLite(proveedor, id)
+		} else {
+			n.persistirDetalleCompletoSiListo(proveedor, id, clave)
 		}
 		return DetalleResultado{Detail: det, Episodes: eps}, nil
 	}
@@ -608,9 +633,18 @@ func (n *Nucleo) Home(ctx context.Context, proveedor string, noCache bool) ([]mo
 	}
 
 	clave := cache.Clave("home", proveedor)
+	cSQL := n.cacheSQLAbierta()
 	if !noCache {
 		if secciones, ok := n.homeDe(clave); ok {
 			return secciones, nil
+		}
+		if cSQL != nil {
+			if secciones, ok, err := cSQL.GetHome(proveedor); err == nil && ok {
+				n.ponerHome(clave, secciones)
+				return copiaHome(secciones), nil
+			} else if err != nil && !errors.Is(err, db.ErrCerrado) {
+				slog.Warn("no pude leer el Home de la caché SQLite", "provider", proveedor, "err", err)
+			}
 		}
 	}
 	secciones, err := hp.Home(ctx)
@@ -618,6 +652,11 @@ func (n *Nucleo) Home(ctx context.Context, proveedor string, noCache bool) ([]mo
 		return nil, err // los errores no se cachean (T45)
 	}
 	n.ponerHome(clave, secciones)
+	if cSQL != nil {
+		if err := cSQL.SetHome(proveedor, secciones, ttlCacheDetalle); err != nil && !errors.Is(err, db.ErrCerrado) {
+			slog.Warn("no pude guardar el Home en la caché SQLite", "provider", proveedor, "err", err)
+		}
+	}
 	return copiaHome(secciones), nil
 }
 
@@ -698,9 +737,46 @@ func (n *Nucleo) EsFavorito(proveedor, animeID string) (bool, error) {
 	return fav.Has(strings.TrimSpace(proveedor), strings.TrimSpace(animeID)), nil
 }
 
+// cacheSQLAbierta devuelve la caché persistente L2 bajo el mutex del núcleo.
+// Es nil antes de arrancar o si la base de datos no pudo abrirse; se libera
+// n.mu antes de llamar a SQLite para evitar locks anidados.
+func (n *Nucleo) cacheSQLAbierta() *db.CacheStore {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.cacheSQL
+}
+
+// persistirDetalleCompletoSiListo guarda en L2 (SQLite http_cache) solo si la
+// entrada en L1 está completa y tiene Detail.ID no vacío. Nunca persiste
+// listas parciales ni fuentes de vídeo (Regla 9).
+func (n *Nucleo) persistirDetalleCompletoSiListo(proveedor, id, clave string) {
+	cSQL := n.cacheSQLAbierta()
+	if cSQL == nil {
+		return
+	}
+	e, ok := n.cacheLocal.Get(clave)
+	if !ok || !e.Complete || e.Detail.ID == "" {
+		return
+	}
+	if err := cSQL.SetDetail(proveedor, id, e.Detail, e.Episodes, ttlCacheDetalle); err != nil && !errors.Is(err, db.ErrCerrado) {
+		slog.Warn("no pude guardar el detalle en la caché SQLite", "provider", proveedor, "anime_id", id, "err", err)
+	}
+}
+
+// borrarDetalleSQLite elimina best-effort una entrada de detalle en L2.
+func (n *Nucleo) borrarDetalleSQLite(proveedor, id string) {
+	cSQL := n.cacheSQLAbierta()
+	if cSQL == nil {
+		return
+	}
+	if err := cSQL.DeleteDetail(proveedor, id); err != nil && !errors.Is(err, db.ErrCerrado) {
+		slog.Warn("no pude borrar el detalle de la caché SQLite", "provider", proveedor, "anime_id", id, "err", err)
+	}
+}
+
 // favoritosAbierto devuelve el almacén de favoritos bajo el mutex del
-// núcleo: nil antes de arrancar o si su apertura falló. db.Favorites no
-// tiene Close, así que cerrar no lo invalida (a diferencia del historial).
+// núcleo: nil antes de arrancar o si su apertura falló. Comparte la misma
+// *sql.DB que historial y se cierra junto con él en Cerrar() (T104).
 func (n *Nucleo) favoritosAbierto() *db.Favorites {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -820,7 +896,7 @@ func (n *Nucleo) borrarSiIncompleta(clave string) {
 // Antes de CADA emisión se comprueba ctx.Err(): un stream cancelado (por
 // pedir otro anime o por shutdown) no emite nada más. Si no hay emisor
 // instalado (antes de startup) tampoco se emite.
-func (n *Nucleo) lote(ctx context.Context, st *streamActivo, id string) func(models.EpisodeBatch) {
+func (n *Nucleo) lote(ctx context.Context, st *streamActivo, proveedor, id string) func(models.EpisodeBatch) {
 	clave := st.clave
 	return func(lote models.EpisodeBatch) {
 		if ctx.Err() != nil {
@@ -842,8 +918,10 @@ func (n *Nucleo) lote(ctx context.Context, st *streamActivo, id string) func(mod
 				// el detalle en paralelo y debe verlo para no recrearla.
 				st.fallo.Store(true)
 				n.cacheLocal.Delete(clave)
+				n.borrarDetalleSQLite(proveedor, id)
 			} else {
 				n.cacheLocal.MarkComplete(clave)
+				n.persistirDetalleCompletoSiListo(proveedor, id, clave)
 			}
 		}
 
