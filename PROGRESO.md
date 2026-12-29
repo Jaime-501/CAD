@@ -1,10 +1,10 @@
-    # PROGRESO — Comfort Anime Desktop (T01–T98 hechas)
+    # PROGRESO — Comfort Anime Desktop (T01–T99 hechas)
 
 > Este archivo es la **memoria entre sesiones**. Cada sesión lo lee al inicio y lo actualiza al final.
 > Reglas y layout: `tareas/00_REGLAS.md`. Detalle de cada tarea: `tareas/Txx.md`.
 > Firmas reales por paquete: `docs/firmas/<paquete>.md` · Bitácora, desviaciones históricas y pendientes cerrados: `docs/BITACORA.md`.
 > **Si una firma de `docs/firmas` no coincide con el código, manda el código (`go doc`).**
-> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.5.1 preparada** (T1–T98, rama `chore/higiene-v1.5`, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). Siguiente trabajo sin ficha: ver "Pendientes activos".
+> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.5.1 preparada** (T1–T98, rama `chore/higiene-v1.5`, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). **v1.6.0 en curso**: T99 hecha y T100–T105 pendientes (`tareas/v1.6_PLAN.md`). Siguiente trabajo sin ficha: ver "Pendientes activos".
 
 ## Protocolo de sesión
 
@@ -85,7 +85,22 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T97 | Diagnóstico de la deriva de scroll +52 px del detalle (T66/T67) | T96 |
 | [x] | T97b | Corregir la deriva de scroll +52 px del detalle (medición síncrona de la sinopsis) | T97 |
 | [x] | T98 | Cierre de la v1.5.1 (versión, CHANGELOG, docs y regla T90) | T95–T97b |
+| [x] | T99 | Dependencia `modernc.org/sqlite` (Go puro, sin CGO) | — |
+| [ ] | T100 | Base SQLite en `internal/db`: conexión, PRAGMAs, corrupción y `migrations.go` 🔒 | T99 |
+| [ ] | T101 | Repositorios SQLite `watch_progress` y `favorites` (corte interno de `DB` y `Favorites`) 🔒 | T100 |
+| [ ] | T102 | Importador automático transaccional JSON → SQLite (`Zero Data Loss` + `.bak`) 🔒 | T101 |
+| [ ] | T103 | Caché persistente L2 en SQLite (`repository_cache.go`: Home y Detalle completo) 🔒 | T101 |
+| [ ] | T104 | Integración en `internal/app/nucleo.go`: conexión única, caché L1+L2 y cierre WAL en `Cerrar` 🔒 | T102, T103 |
+| [ ] | T105 | Verificación integral, build Windows `.exe` sin CGO y cierre v1.6.0 (regla T90) | T99–T104 |
 
+## Notas v1.6 (T99–T105)
+
+### T99 — Dependencia modernc.org/sqlite
+
+- **Resultado:** `go get modernc.org/sqlite@v1.59.0` + `go mod tidy`; `modernc.org/sqlite v1.59.0` queda como `require` directo (sin `// indirect`) y no aparece `github.com/mattn/go-sqlite3`. Comprobaciones en verde: `gofmt -l .` sin salida; `CGO_ENABLED=0 go test -count=1 ./internal/db/...` → `ok`; `go list -m all | grep -i sqlite` → solo `modernc.org/sqlite v1.59.0`; `go vet ./...`; `go vet -tags integration ./...`; `go build ./...`; `go test -race -count=1 ./...` → todo `ok`, **435 `--- PASS` de primer nivel (716 incluyendo subtests)** antes → **435 (716)** después.
+- **Archivos tocados:** `go.mod`, `go.sum`, `internal/db/driver_sqlite.go` (nuevo, solo `import _ "modernc.org/sqlite"`), `PROGRESO.md`, `Dockerfile` (autorizado explícitamente por el usuario en la sesión).
+- **Desviaciones:** (1) Se fijó `modernc.org/sqlite@v1.59.0` en lugar de `@latest` (`v1.64.0`) porque `v1.60.0+` exige Go ≥ 1.26 y la imagen base es `golang:1.25-bookworm`; `v1.59.0` es la última versión con `go 1.25.0`. (2) En `Dockerfile` se fijó la CLI de Wails a `v2.16.0` (misma que `go.mod`) porque `@latest` resolvió a `v2.17.7`, que exige Go ≥ 1.26 y rompía `docker compose build`; sin este cambio no se puede construir la imagen (antes se usó una imagen local temporal equivalente). (3) Los `.go` del worktree tenían CRLF (fantasma T36); se normalizaron a LF sin cambio de contenido (`git diff` de esos archivos vacío). (4) `frontend/dist` (gitignored) no existía y se generó con `npm ci && npm run build` dentro del contenedor para que `go vet`/`go build`/`go test` puedan resolver `//go:embed`; no se tocó ningún archivo versionado de `frontend/`.
+- **Pendientes:** listo para **T100** (driver `"sqlite"` registrado y dependencia directa consolidada en `go.mod`/`go.sum`).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 
