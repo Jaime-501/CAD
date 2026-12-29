@@ -12,6 +12,7 @@
 - `### T42 — db favoritos` → creado por **T42** (almacén de favoritos en `favoritos.json`).
 - `### T100 — db sqlite base` → creado por **T100** (conexión SQLite, PRAGMAs, corrupción, migraciones de esquema y `cierre` limpio de WAL).
 - `### T101 — db repositorios SQLite` → creado por **T101** (repositorios SQLite de `watch_progress` y `favorites`; `DB` y `Favorites` dejan el JSON).
+- `### T102 — db importador JSON a SQLite` → creado por **T102** (migración única transaccional de `historial.json`/`favoritos.json` a SQLite con respaldo `.bak` post-commit).
 
 ---
 
@@ -135,3 +136,20 @@ Corte interno de `DB` y `Favorites` a SQLite (T101). Las firmas públicas de T22
   - `Remove`: `DELETE ... WHERE provider = ? AND anime_id = ?` → `RowsAffected() > 0`; `Has`: `SELECT 1 ... LIMIT 1`; `List`: `ORDER BY added_at DESC, (provider || ':' || anime_id) ASC`, slice no nil.
   - Tabla SQLite `favorites` (`PRIMARY KEY (provider, anime_id)`), consultas 100 % parametrizadas.
 - **Tests**: los 51 tests top-level de `internal/db` pasan sin añadir nombres nuevos (los 43 originales + 8 de T100); se adaptaron solo aserciones de archivo físico/JSON: `db_test.go` (`TestArchivoCorruptoSeRespaldadoYEmpiezaVacio`, `TestArchivoVacioYEInexistenteEmpiezanVacios`), `historial_reciente_test.go` (`escribirHistorialViejo` ahora inserta filas con `d.sqlDB.Exec` con `provider = ''`/`updated_at = 0`; subtest de no-op sobre `NombreArchivoDB`), `favoritos_test.go` (cleanup `Close` en `abrirFavoritos`, corrupción sobre `NombreArchivoDB`, persistencia/orden vía reapertura/`List`) y `internal/app/app_e2e_test.go` línea 1078 (`db.NombreArchivoDB`). Suite completa: **443 top-level / 731 con subtests** (sin cambio de recuento).
+
+---
+
+### T102 — db importador JSON a SQLite
+
+Migración automática, única, idempotente y transaccional desde los archivos legados `historial.json` y `favoritos.json` hacia `comfort_anime.db` (T102). Archivos nuevos: `internal/db/importer.go` e `internal/db/importer_test.go`; `db.go` solo invoca el importador.
+
+- **Constantes de paquete (no exportadas):** `claveMetaMigracionJSON = "json_migrated_v1"`, `nombreHistorialLegado = "historial.json"`, `nombreFavoritosLegado = "favoritos.json"` (reutiliza `sufijoRespaldo = ".bak"` de `db.go`).
+- `func importarJSONLegado(sqlDB *sql.DB, dir string, ahora time.Time) error` (no exportada): invocada desde `Open(dir)` inmediatamente después de `abrirSQLite(dir)` (que ya ejecuta `migrarEsquema`); si falla, `Open` cierra `sqlDB` y devuelve el error.
+  - **Bandera:** `SELECT value FROM app_meta WHERE key = ?` con `json_migrated_v1`; si `value == "true"` sale con `nil` sin tocar ningún JSON ni `.bak` (reimportar nunca).
+  - **Arranque limpio:** si ninguno de los dos JSON existe (`os.IsNotExist`), inserta `json_migrated_v1 = 'true'` en `app_meta` con `updated_at = ahora.Unix()` y sale sin crear `.bak`.
+  - **Lectura previa:** lee ambos archivos antes de abrir la transacción; un error real de E/S distinto de `os.IsNotExist` devuelve error sin marcar la bandera ni renombrar nada.
+  - **Corruptos:** JSON inválido ⇒ ese archivo se renombra a `.bak` con `slog.Warn("archivo JSON legado corrupto respaldado durante migración", ...)` y se continúa con el otro; archivo vacío ⇒ 0 registros pero se respalda igualmente tras el commit.
+  - **Saneamiento:** `WatchProgress` con `AnimeID`/`EpisodeID` vacíos se descarta con `slog.Warn`; los válidos pasan por `normalizar` (recalcula `IsWatched`) y conservan `Provider` y `UpdatedAt` tal cual (los legados v1.0/v1.1 mantienen `0`, para que `LastPerAnime` los deje al final). `Favorite` con `Provider`/`AnimeID` vacíos se descarta con `slog.Warn`.
+  - **Transacción SQL única:** un `tx, err := sqlDB.Begin()` con sentencias preparadas (`tx.Prepare`, placeholders `?`) inserta `watch_progress` en el orden exacto del slice JSON con `ON CONFLICT(anime_id, episode_id) DO UPDATE` —citando `"current_time"` en columna y `excluded`, gotcha T101— conservando el `id` del primero; inserta `favorites` con `ON CONFLICT(provider, anime_id) DO UPDATE` (el último gana `title`/`cover_url`/`added_at`); y marca `json_migrated_v1 = 'true'` dentro de la misma transacción. Cualquier fallo ⇒ `_ = tx.Rollback()` y error sin renombrar válidos; dentro de la transacción solo se usa `tx` (pool `SetMaxOpenConns(1)`).
+  - **Respaldo post-commit:** solo tras `tx.Commit() == nil` se renombra cada JSON válido/vacío a `<archivo>.bak` (sustituyendo un `.bak` previo para Windows). Un fallo de `os.Rename` solo registra `slog.Warn` (no es fatal); nunca se llama a `os.Remove` sobre los JSON originales.
+- **Tests** (`internal/db/importer_test.go`, 8 top-level nuevos): `TestMigracionArranqueLimpioSinJSONMarcaBanderaSinBak`, `TestMigracionImportaHistorialYFavoritosYCreaBak`, `TestMigracionSoloHistorialSinFavoritos`, `TestMigracionSoloFavoritosSinHistorial`, `TestMigracionNoSeRepiteSiBanderaActiva`, `TestMigracionRollbackAnteFalloSQLNoRenombraJSON` (usa `abrirSQLite` directo y un trigger `BEFORE INSERT` de prueba), `TestMigracionToleranciaUnJSONCorruptoYOtroValido`, `TestMigracionJSONDuplicadosEInvalidosEditadosAMano`. `internal/db`: **51 → 59** top-level; suite completa: **443 → 451 top-level / 731 → 739 con subtests**.

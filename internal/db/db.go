@@ -69,6 +69,10 @@ func Open(dir string) (*DB, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := importarJSONLegado(sqlDB, dir, time.Now()); err != nil {
+		_ = sqlDB.Close()
+		return nil, err
+	}
 	return &DB{sqlDB: sqlDB, now: time.Now}, nil
 }
 
