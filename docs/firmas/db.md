@@ -10,6 +10,7 @@
 - `### T22 — integración en el núcleo` → creado por **T22** (documentada también en `docs/firmas/app.md`); actualizado en **T38** (el núcleo vive desde T37 en `internal/app/nucleo.go`, `package app`).
 - `### T41 — db` → creado por **T41** (historial con fecha, `LastPerAnime` y borrados por anime/proveedor/todo).
 - `### T42 — db favoritos` → creado por **T42** (almacén de favoritos en `favoritos.json`).
+- `### T100 — db sqlite base` → creado por **T100** (conexión SQLite, PRAGMAs, corrupción, migraciones de esquema y `cierre` limpio de WAL).
 
 ---
 
@@ -95,3 +96,17 @@ Almacén de los animes marcados con la estrella (pestaña "Favoritos" del Home),
 - `func (f *Favorites) List() []models.Favorite` — **nunca nil**, **copias**, orden `AddedAt` **descendente** y empate por `Key()` **ascendente**.
 - **Formato**: array JSON de `models.Favorite` **indentado** (`MarshalIndent` con 2 espacios; legible a mano). Escritura **atómica** idéntica a la del historial (temporal en el mismo directorio + `Sync` + `Rename`; temporal eliminado si algo falla); se reutiliza la constante de paquete `sufijoRespaldo` (`.bak`). Cargar un archivo con claves duplicadas (editado a mano) hace upsert por `Key()` conservando la posición (último gana); inalcanzable desde la UI.
 - Tests: **`internal/db/favoritos_test.go`** (14 tests; `internal/db/db.go` y `db_test.go` **sin tocar**; reutiliza los helpers `abrir` y `sinTemporales`): `TestOpenFavoritosDirectorioVacio` (+ subtest de `MkdirAll`) · `TestFavoritosInicialVacio` (no nil, sin crear archivo) · `TestAddNuevoDevuelveTrueYPersiste` (reloj inyectado, JSON indentado) · `TestAddExistenteDevuelveFalseConservaAddedAtActualizaTitulo` · `TestAddMismoSlugDistintoProveedorSonDistintos` · `TestAddRechazaProveedorOIDVacio` · `TestRemoveExistenteYInexistente` (el inexistente no reescribe) · `TestHas` · `TestListOrdenAddedAtDescDesempateClave` (y copias) · `TestFavoritosPersistenTrasReabrir` · `TestFavoritosArchivoCorruptoSeRenombraABakYEmpiezaVacio` · `TestFavoritosEscrituraAtomicaNoDejaTemporales` · `TestFavoritosConcurrentes` (🔒, con `-race`) · `TestFavoritosYHistorialConviveEnMismoDirectorio`. `internal/db`: **29 → 43** tests.
+
+---
+
+### T100 — db sqlite base
+
+Infraestructura SQLite de `internal/db` agregada **sin tocar `db.go` ni `favoritos.go`** (el corte de repositorios es T101). Archivos nuevos: `sqlite.go` (`sqlite.go` usa el driver `"sqlite"` registrado en `driver_sqlite.go`, sin CGO) y `migrations.go`; tests en `migrations_test.go`. Símbolos y contratos:
+
+- `const NombreArchivoDB = "comfort_anime.db"` — nombre fijo del archivo dentro de `dir` (la ruta de usuario la sigue decidiendo `app.go`, P3).
+- `const EsquemaActual = 1` — versión vigente de `PRAGMA user_version`.
+- `func abrirSQLite(dir string) (*sql.DB, error)` (no exportada) — `dir == ""` ⇒ `ErrDirectorioVacio`; `os.MkdirAll(dir, 0o755)`; DSN `ruta?<params>` con `_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate` (vía `url.Values`; la ruta plana con espacios/acentos y `?query` funciona en Linux y Windows); pool `SetMaxOpenConns(1)` + `SetMaxIdleConns(1)`; valida con `PRAGMA quick_check(1)` y después aplica `migrarEsquema`.
+  - **Corrupción** (`SQLITE_NOTADB` / `SQLITE_CORRUPT` — mensajes `file is not a database`, `database disk image is malformed`): cierra `*sql.DB`, renombra `comfort_anime.db` → `.bak` (y `-wal`/`-shm` → `.bak` si existen; borra el `.bak` previo antes del rename para Windows), `slog.Warn("base de datos SQLite corrupta respaldada; se empieza vacía", ...)` y reabre una base limpia con esquema aplicado. Los errores de E/S/permisos o de versión futura sí se devuelven.
+- `func cerrarSQLite(sqlDB *sql.DB) error` (no exportada) — best-effort `PRAGMA wal_checkpoint(TRUNCATE);` + `sqlDB.Close()` (nil es no-op).
+- `func migrarEsquema(sqlDB *sql.DB) error` (no exportada) — lee `PRAGMA user_version`; `> EsquemaActual` ⇒ `fmt.Errorf("versión de esquema SQLite %d no soportada (máxima %d)", version, EsquemaActual)`; `< 1` crea en una transacción (`tx := sqlDB.Begin()`) las **4 tablas** (`app_meta`, `watch_progress`, `favorites`, `http_cache`) y los **4 índices** (`idx_watch_progress_anime_seq`, `idx_watch_progress_provider_anime_recency`, `idx_favorites_added_at`, `idx_http_cache_expires_at`) exactos de `tareas/v1.6_PLAN.md` §2 y fija `PRAGMA user_version = 1;` antes del `tx.Commit()`; idempotente al reabrir una BD en versión 1.
+- **Tests** (`internal/db/migrations_test.go`, 8 top-level nuevos): `TestAbrirSQLiteDirectorioVacioFalla` · `TestAbrirSQLiteConfiguraPragmasObligatorios` · `TestMigracionesCreanTablasIndicesYUserVersion1` · `TestMigracionesSonIdempotentesAlReabrir` · `TestMigracionesRechazanUserVersionFutura` · `TestAbrirSQLiteArchivoCorruptoSeRespaldaABakYRecreaLimpio` · `TestAbrirSQLiteRutaConEspaciosYCaracteresEspeciales` · `TestConstraintsDeTablasSQLite` (7 subtests: vacíos en `watch_progress`/`favorites`/`http_cache`, `is_watched` fuera de 0/1 y `kind` inválido). `internal/db`: **43 → 51** tests top-level; suite completa: **435 → 443** top-level (**716 → 731** con subtests).

@@ -1,10 +1,10 @@
-    # PROGRESO — Comfort Anime Desktop (T01–T99 hechas)
+    # PROGRESO — Comfort Anime Desktop (T01–T100 hechas)
 
 > Este archivo es la **memoria entre sesiones**. Cada sesión lo lee al inicio y lo actualiza al final.
 > Reglas y layout: `tareas/00_REGLAS.md`. Detalle de cada tarea: `tareas/Txx.md`.
 > Firmas reales por paquete: `docs/firmas/<paquete>.md` · Bitácora, desviaciones históricas y pendientes cerrados: `docs/BITACORA.md`.
 > **Si una firma de `docs/firmas` no coincide con el código, manda el código (`go doc`).**
-> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.5.1 preparada** (T1–T98, rama `chore/higiene-v1.5`, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). **v1.6.0 en curso**: T99 hecha y T100–T105 pendientes (`tareas/v1.6_PLAN.md`). Siguiente trabajo sin ficha: ver "Pendientes activos".
+> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.5.1 preparada** (T1–T98, rama `chore/higiene-v1.5`, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). **v1.6.0 en curso**: T99–T100 hechas y T101–T105 pendientes (`tareas/v1.6_PLAN.md`). Siguiente trabajo sin ficha: ver "Pendientes activos".
 
 ## Protocolo de sesión
 
@@ -86,7 +86,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T97b | Corregir la deriva de scroll +52 px del detalle (medición síncrona de la sinopsis) | T97 |
 | [x] | T98 | Cierre de la v1.5.1 (versión, CHANGELOG, docs y regla T90) | T95–T97b |
 | [x] | T99 | Dependencia `modernc.org/sqlite` (Go puro, sin CGO) | — |
-| [ ] | T100 | Base SQLite en `internal/db`: conexión, PRAGMAs, corrupción y `migrations.go` 🔒 | T99 |
+| [x] | T100 | Base SQLite en `internal/db`: conexión, PRAGMAs, corrupción y `migrations.go` 🔒 | T99 |
 | [ ] | T101 | Repositorios SQLite `watch_progress` y `favorites` (corte interno de `DB` y `Favorites`) 🔒 | T100 |
 | [ ] | T102 | Importador automático transaccional JSON → SQLite (`Zero Data Loss` + `.bak`) 🔒 | T101 |
 | [ ] | T103 | Caché persistente L2 en SQLite (`repository_cache.go`: Home y Detalle completo) 🔒 | T101 |
@@ -101,6 +101,13 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `go.mod`, `go.sum`, `internal/db/driver_sqlite.go` (nuevo, solo `import _ "modernc.org/sqlite"`), `PROGRESO.md`, `Dockerfile` (autorizado explícitamente por el usuario en la sesión).
 - **Desviaciones:** (1) Se fijó `modernc.org/sqlite@v1.59.0` en lugar de `@latest` (`v1.64.0`) porque `v1.60.0+` exige Go ≥ 1.26 y la imagen base es `golang:1.25-bookworm`; `v1.59.0` es la última versión con `go 1.25.0`. (2) En `Dockerfile` se fijó la CLI de Wails a `v2.16.0` (misma que `go.mod`) porque `@latest` resolvió a `v2.17.7`, que exige Go ≥ 1.26 y rompía `docker compose build`; sin este cambio no se puede construir la imagen (antes se usó una imagen local temporal equivalente). (3) Los `.go` del worktree tenían CRLF (fantasma T36); se normalizaron a LF sin cambio de contenido (`git diff` de esos archivos vacío). (4) `frontend/dist` (gitignored) no existía y se generó con `npm ci && npm run build` dentro del contenedor para que `go vet`/`go build`/`go test` puedan resolver `//go:embed`; no se tocó ningún archivo versionado de `frontend/`.
 - **Pendientes:** listo para **T100** (driver `"sqlite"` registrado y dependencia directa consolidada en `go.mod`/`go.sum`).
+
+### T100 — Base SQLite (conexión, PRAGMAs, corrupción y migrations)
+
+- **Resultado:** `gofmt -l .` sin salida; `go vet ./...` y `go vet -tags integration ./...` en verde; `go build ./...` en verde; `go test -race -count=1 ./...` → todos los paquetes `ok`; `CGO_ENABLED=0 go test -count=1 ./internal/db/...` → `ok`; `internal/app/portabilidad_test.go` en verde dentro de `./...`. Recuento real: **443 `--- PASS` de primer nivel (731 con subtests)** antes 435 (716) → **+8 tests nuevos** (`migrations_test.go`, 7 subtests del de constraints). `internal/db`: 43 → 51 tests.
+- **Archivos tocados:** `internal/db/sqlite.go` (nuevo), `internal/db/migrations.go` (nuevo), `internal/db/migrations_test.go` (nuevo), `docs/firmas/db.md`, `PROGRESO.md`. `internal/db/driver_sqlite.go` se mantuvo intacto; `db.go` y `favoritos.go` no se tocaron.
+- **Desviaciones:** ninguna de contrato. Detalle de implementación: antes de renombrar `comfort_anime.db` a `.bak` se elimina un `.bak` previo (en Windows `os.Rename` falla si el destino existe) y los sidecars `-wal`/`-shm` se renombran a `.bak` (o se limpian si el rename falla) después de cerrar la conexión; la versión futura (`user_version > EsquemaActual`) se devuelve como error en español sin tratarse como corrupción.
+- **Pendientes:** listo para **T101** (repositorios SQLite de `watch_progress` y `favorites`); `abrirSQLite`, `cerrarSQLite` y `migrarEsquema` quedan disponibles en el paquete `db` y el esquema v1 ya se crea al abrir.
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 
