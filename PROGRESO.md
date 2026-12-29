@@ -1,10 +1,10 @@
-    # PROGRESO — Comfort Anime Desktop (T01–T102 hechas)
+    # PROGRESO — Comfort Anime Desktop (T01–T103 hechas)
 
 > Este archivo es la **memoria entre sesiones**. Cada sesión lo lee al inicio y lo actualiza al final.
 > Reglas y layout: `tareas/00_REGLAS.md`. Detalle de cada tarea: `tareas/Txx.md`.
 > Firmas reales por paquete: `docs/firmas/<paquete>.md` · Bitácora, desviaciones históricas y pendientes cerrados: `docs/BITACORA.md`.
 > **Si una firma de `docs/firmas` no coincide con el código, manda el código (`go doc`).**
-> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.5.1 preparada** (T1–T98, rama `chore/higiene-v1.5`, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). **v1.6.0 en curso**: T99–T102 hechas y T103–T105 pendientes (`tareas/v1.6_PLAN.md`). Siguiente trabajo sin ficha: ver "Pendientes activos".
+> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.5.1 preparada** (T1–T98, rama `chore/higiene-v1.5`, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). **v1.6.0 en curso**: T99–T103 hechas y T104–T105 pendientes (`tareas/v1.6_PLAN.md`). Siguiente trabajo sin ficha: ver "Pendientes activos".
 
 ## Protocolo de sesión
 
@@ -89,7 +89,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T100 | Base SQLite en `internal/db`: conexión, PRAGMAs, corrupción y `migrations.go` 🔒 | T99 |
 | [x] | T101 | Repositorios SQLite `watch_progress` y `favorites` (corte interno de `DB` y `Favorites`) 🔒 | T100 |
 | [x] | T102 | Importador automático transaccional JSON → SQLite (`Zero Data Loss` + `.bak`) 🔒 | T101 |
-| [ ] | T103 | Caché persistente L2 en SQLite (`repository_cache.go`: Home y Detalle completo) 🔒 | T101 |
+| [x] | T103 | Caché persistente L2 en SQLite (`repository_cache.go`: Home y Detalle completo) 🔒 | T101 |
 | [ ] | T104 | Integración en `internal/app/nucleo.go`: conexión única, caché L1+L2 y cierre WAL en `Cerrar` 🔒 | T102, T103 |
 | [ ] | T105 | Verificación integral, build Windows `.exe` sin CGO y cierre v1.6.0 (regla T90) | T99–T104 |
 
@@ -122,6 +122,13 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `internal/db/importer.go` (nuevo), `internal/db/importer_test.go` (nuevo), `internal/db/db.go` (solo `Open`: llama a `importarJSONLegado(sqlDB, dir, time.Now())` tras `abrirSQLite` y cierra `sqlDB` si falla), `docs/firmas/db.md`, `PROGRESO.md`.
 - **Desviaciones:** ninguna de contrato. Detalle de implementación: los JSON corruptos se respaldan a `.bak` con `slog.Warn` tras leer/parsear ambos archivos y antes de la transacción (la lectura de ambos archivos ocurre primero, así un error real de E/S no renombra nada); los `.bak` de archivos válidos/vacíos se crean solo tras `tx.Commit()`; `"current_time"` va citado en columna y `excluded` del `INSERT` de `watch_progress` (gotcha T101); el rollback se prueba con `abrirSQLite` directo y un trigger `BEFORE INSERT` temporal.
 - **Pendientes:** listo para **T103** (caché L2 `repository_cache.go`); el importador ya se ejecuta automáticamente en cada `Open(dir)` y es idempotente mediante `app_meta['json_migrated_v1']`.
+
+### T103 — Caché persistente L2 en SQLite
+
+- **Resultado:** `gofmt -l .` sin salida; `go vet ./...` y `go vet -tags integration ./...` en verde; `go build ./...` en verde; `go test -race -count=1 ./...` con todos los paquetes `ok`; `CGO_ENABLED=0 go test -count=1 ./internal/db/...` → `ok`. Recuento real: **451 `--- PASS` de primer nivel (739 con subtests)** antes → **459 (747)** después (**+8 tests nuevos** en `internal/db/cache_sql_test.go`); `internal/db`: 59 → 67 tests.
+- **Archivos tocados:** `internal/db/repository_cache.go` (nuevo), `internal/db/cache_sql_test.go` (nuevo), `internal/db/db.go` (solo `Cache()` y `PruneExpired()` best-effort al final de `Open`; se respetó `importarJSONLegado` y su cierre de `sqlDB`), `docs/firmas/db.md`, `PROGRESO.md`.
+- **Desviaciones:** ninguna de contrato. Detalle de implementación: `CacheStore` comparte `d.mu`, `sqlDB`, `cerrado` y el reloj de `*DB`; todas las operaciones bloquean `d.mu` (serializa también el test de concurrencia `-race`); `leerPayload` usa `QueryRow().Scan` (cierra la fila) antes de cualquier `DELETE`, evitando bloquear el pool de una conexión; la limpieza de entradas caducadas/corruptas en lectura es best-effort con `slog.Warn` si el `DELETE` fallara; en `TestCacheSQLPruneExpiredLimpiaAlReabrir` se siembran fechas relativas a `time.Now()` real porque `Open` ejecuta `PruneExpired` con el reloj real.
+- **Pendientes:** listo para **T104** (integración en `internal/app/nucleo.go`: conexión única, caché L1+L2 y cierre WAL en `Cerrar`); `DB.Cache()` expone `GetHome/SetHome/GetDetail/SetDetail/DeleteDetail/PruneExpired` con reloj inyectable y sin persistir jamás `VideoSource` (Regla 9).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 

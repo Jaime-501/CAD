@@ -22,6 +22,7 @@ package db
 import (
 	"database/sql"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 )
@@ -73,7 +74,19 @@ func Open(dir string) (*DB, error) {
 		_ = sqlDB.Close()
 		return nil, err
 	}
-	return &DB{sqlDB: sqlDB, now: time.Now}, nil
+	d := &DB{sqlDB: sqlDB, now: time.Now}
+	// Limpieza rápida best-effort de la caché L2 caducada (T103): que la base
+	// no acumule basura histórica en disco. Un fallo no impide arrancar.
+	if _, err := d.Cache().PruneExpired(); err != nil {
+		slog.Warn("no pude purgar la caché SQLite caducada al abrir", "err", err)
+	}
+	return d, nil
+}
+
+// Cache devuelve la caché persistente L2 (http_cache, T103) sobre la MISMA
+// conexión *sql.DB de d: comparte estado cerrado y reloj.
+func (d *DB) Cache() *CacheStore {
+	return &CacheStore{d: d}
 }
 
 // reloj devuelve la hora actual según el reloj inyectable del almacén.

@@ -13,6 +13,7 @@
 - `### T100 — db sqlite base` → creado por **T100** (conexión SQLite, PRAGMAs, corrupción, migraciones de esquema y `cierre` limpio de WAL).
 - `### T101 — db repositorios SQLite` → creado por **T101** (repositorios SQLite de `watch_progress` y `favorites`; `DB` y `Favorites` dejan el JSON).
 - `### T102 — db importador JSON a SQLite` → creado por **T102** (migración única transaccional de `historial.json`/`favoritos.json` a SQLite con respaldo `.bak` post-commit).
+- `### T103 — db caché persistente L2` → creado por **T103** (caché persistente en SQLite de Home y Detalle completo sobre `http_cache`, caducidad por reloj inyectado y limpieza al abrir).
 
 ---
 
@@ -153,3 +154,23 @@ Migración automática, única, idempotente y transaccional desde los archivos l
   - **Transacción SQL única:** un `tx, err := sqlDB.Begin()` con sentencias preparadas (`tx.Prepare`, placeholders `?`) inserta `watch_progress` en el orden exacto del slice JSON con `ON CONFLICT(anime_id, episode_id) DO UPDATE` —citando `"current_time"` en columna y `excluded`, gotcha T101— conservando el `id` del primero; inserta `favorites` con `ON CONFLICT(provider, anime_id) DO UPDATE` (el último gana `title`/`cover_url`/`added_at`); y marca `json_migrated_v1 = 'true'` dentro de la misma transacción. Cualquier fallo ⇒ `_ = tx.Rollback()` y error sin renombrar válidos; dentro de la transacción solo se usa `tx` (pool `SetMaxOpenConns(1)`).
   - **Respaldo post-commit:** solo tras `tx.Commit() == nil` se renombra cada JSON válido/vacío a `<archivo>.bak` (sustituyendo un `.bak` previo para Windows). Un fallo de `os.Rename` solo registra `slog.Warn` (no es fatal); nunca se llama a `os.Remove` sobre los JSON originales.
 - **Tests** (`internal/db/importer_test.go`, 8 top-level nuevos): `TestMigracionArranqueLimpioSinJSONMarcaBanderaSinBak`, `TestMigracionImportaHistorialYFavoritosYCreaBak`, `TestMigracionSoloHistorialSinFavoritos`, `TestMigracionSoloFavoritosSinHistorial`, `TestMigracionNoSeRepiteSiBanderaActiva`, `TestMigracionRollbackAnteFalloSQLNoRenombraJSON` (usa `abrirSQLite` directo y un trigger `BEFORE INSERT` de prueba), `TestMigracionToleranciaUnJSONCorruptoYOtroValido`, `TestMigracionJSONDuplicadosEInvalidosEditadosAMano`. `internal/db`: **51 → 59** top-level; suite completa: **443 → 451 top-level / 731 → 739 con subtests**.
+
+---
+
+### T103 — db caché persistente L2
+
+Caché persistente L2 en SQLite sobre la tabla `http_cache` (`T103`). Archivos nuevos: `internal/db/repository_cache.go` e `internal/db/cache_sql_test.go`; `db.go` solo añade `Cache()` y la limpieza best-effort en `Open`. Respeta la **Regla General 9**: solo existen métodos tipados para Home y Detalle; no hay API genérica ni se persiste jamás `VideoSource`.
+
+- `type CachedDetail struct` con campos `Detail models.AnimeDetail` (`json:"detail"`) y `Episodes []models.Episode` (`json:"episodes"`) — payload de una ficha de detalle completo.
+- `type CacheStore struct { /* opaco */ }` — guarda referencia a `*DB`; comparte su única `*sql.DB`, su estado `cerrado` y su reloj `now` bajo `d.mu` (acceso serializado; dentro de transacciones solo se usa `tx`, y las lecturas con `QueryRow().Scan` cierran la fila antes de cualquier `Exec` para no bloquear el pool de 1 conexión).
+- `func (d *DB) Cache() *CacheStore` — vista ligada a la misma conexión de `d` (en `db.go`). `Open(dir)` construye el `*DB` tras `importarJSONLegado` y llama a `d.Cache().PruneExpired()` best-effort: si falla solo `slog.Warn`, sin devolver error.
+- **Claves canónicas y `kind`:** Home ⇒ `cache_key = "home:" + provider`, `kind = 'home'`, payload JSON de `[]models.HomeSection`; Detalle ⇒ `cache_key = "detail:" + provider + ":" + animeID`, `kind = 'detail'`, payload JSON de `CachedDetail`. Todas las consultas usan placeholders `?`.
+- **Métodos y contrato:**
+  - Cerrado (`ErrCerrado`): `GetHome`/`GetDetail` ⇒ `(cero, false, ErrCerrado)`; `SetHome`/`SetDetail`/`DeleteDetail` ⇒ `ErrCerrado`; `PruneExpired` ⇒ `(0, ErrCerrado)`.
+  - `SetHome(provider, sections, ttl)`: exige `provider != ""` (error en español); `ttl <= 0` no guarda y devuelve `nil`; serializa y hace upsert `ON CONFLICT(cache_key) DO UPDATE SET payload, expires_at, updated_at` con `expires_at = now().Add(ttl).Unix()` y `updated_at = now().Unix()`.
+  - `GetHome(provider)`: `SELECT payload, expires_at FROM http_cache WHERE cache_key = ? AND kind = 'home'`; `sql.ErrNoRows` ⇒ `(nil, false, nil)`; `now().Unix() >= expires_at` ⇒ borra la fila ahí mismo y devuelve `(nil, false, nil)`; JSON inválido ⇒ borra la fila, `slog.Warn` y devuelve `(nil, false, nil)`; si es válida devuelve el slice deserializado (copia independiente en memoria), `true, nil`.
+  - `SetDetail(provider, animeID, detail, episodes, ttl)`: exige `provider != ""` y `animeID != ""` (error en español que nombra `provider` y `anime_id`); `ttl <= 0` no guarda y devuelve `nil`; upsert con `kind = 'detail'` igual que `SetHome`.
+  - `GetDetail(provider, animeID)`: misma lectura, caducidad (borra y miss), tolerancia a JSON corrupto y copia limpia que `GetHome`; devuelve `CachedDetail`.
+  - `DeleteDetail(provider, animeID)`: `DELETE FROM http_cache WHERE cache_key = ?`; `nil` aunque no existiera.
+  - `PruneExpired()`: `DELETE FROM http_cache WHERE expires_at <= ?` con `now().Unix()`; devuelve `int(RowsAffected())`.
+- **Tests** (`internal/db/cache_sql_test.go`, 8 top-level nuevos): `TestCacheSQLHomeGuardarLeerYCopiaIndependiente`, `TestCacheSQLHomeCaducaConRelojInyectadoYSeAutolimpia`, `TestCacheSQLHomePersisteTrasCerrarYReabrir`, `TestCacheSQLDetailGuardarLeerYDelete`, `TestCacheSQLPruneExpiredLimpiaAlReabrir`, `TestCacheSQLPayloadCorruptoDegradaAMissYBorraFila`, `TestCacheSQLOperacionesTrasCloseDevuelvenErrCerrado`, `TestCacheSQLConcurrenciaLecturaEscritura` (🔒 bajo `-race`). `internal/db`: **59 → 67** top-level; suite completa: **451 → 459 top-level / 739 → 747 con subtests**.
