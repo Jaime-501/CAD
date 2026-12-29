@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0
+
+Migración de la persistencia local de archivos JSON a **SQLite embebido** en Go puro (sin CGO), con migración automática segura desde `historial.json`/`favoritos.json` y caché persistente de metadatos. Sin cambios en la interfaz ni en los 16 métodos de Wails.
+
+### Añadido
+
+- **Persistencia local en SQLite** (`comfort_anime.db`, `modernc.org/sqlite` v1.59.0, 100 % Go puro sin CGO, T99–T101): una única conexión compartida en modo **WAL** (`synchronous = NORMAL`, `foreign_keys = ON`, `busy_timeout = 5000`, `_txlock=immediate`), esquema `user_version = 1` con respaldo automático `.bak` ante corrupción.
+- **Migración automática transaccional (`Zero Data Loss`)** (T102): en el primer arranque tras actualizar, importa `historial.json` y `favoritos.json` dentro de una única transacción SQL y los renombra a `.json.bak` solo tras el `COMMIT` correcto; ante JSON corrupto respalda con aviso para no bloquear el arranque.
+- **Caché persistente L2 en SQLite** (`http_cache`, T103–T104): conserva secciones del Home y fichas de detalle **completas** (`Complete == true`, TTL de 10 min) entre reinicios. Las fuentes de vídeo (`VideoSource`) **nunca** se cachean ni se persisten (Regla General 9).
+
+### Cambiado
+
+- El almacenamiento de historial y favoritos pasa de `historial.json`/`favoritos.json` a las tablas `watch_progress` y `favorites` dentro de `%AppData%\miapp\comfort_anime.db`, con vaciado limpio del WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) al cerrar la app.
+
 ## 1.5.1
 
 Versión de mantenimiento: corrige la restauración del scroll del detalle en móvil y deja

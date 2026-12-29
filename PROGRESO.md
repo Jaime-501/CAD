@@ -1,10 +1,10 @@
-    # PROGRESO — Comfort Anime Desktop (T01–T104 hechas)
+    # PROGRESO — Comfort Anime Desktop (T01–T105 hechas)
 
 > Este archivo es la **memoria entre sesiones**. Cada sesión lo lee al inicio y lo actualiza al final.
 > Reglas y layout: `tareas/00_REGLAS.md`. Detalle de cada tarea: `tareas/Txx.md`.
 > Firmas reales por paquete: `docs/firmas/<paquete>.md` · Bitácora, desviaciones históricas y pendientes cerrados: `docs/BITACORA.md`.
 > **Si una firma de `docs/firmas` no coincide con el código, manda el código (`go doc`).**
-> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.5.1 preparada** (T1–T98, rama `chore/higiene-v1.5`, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). **v1.6.0 en curso**: T99–T104 hechas y T105 pendiente (`tareas/v1.6_PLAN.md`). Siguiente trabajo sin ficha: ver "Pendientes activos".
+> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md`, `docs/PROGRESO_v1.6.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.6.0 preparada** (T1–T105, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). Siguiente trabajo sin ficha: ver "Pendientes activos".
 
 ## Protocolo de sesión
 
@@ -85,57 +85,13 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T97 | Diagnóstico de la deriva de scroll +52 px del detalle (T66/T67) | T96 |
 | [x] | T97b | Corregir la deriva de scroll +52 px del detalle (medición síncrona de la sinopsis) | T97 |
 | [x] | T98 | Cierre de la v1.5.1 (versión, CHANGELOG, docs y regla T90) | T95–T97b |
-| [x] | T99 | Dependencia `modernc.org/sqlite` (Go puro, sin CGO) | — |
+| [x] | T99 | Dependencia `modernc.org/sqlite` v1.59.0 (Go puro, sin CGO) | — (nota en `docs/PROGRESO_v1.6.md`) |
 | [x] | T100 | Base SQLite en `internal/db`: conexión, PRAGMAs, corrupción y `migrations.go` 🔒 | T99 |
 | [x] | T101 | Repositorios SQLite `watch_progress` y `favorites` (corte interno de `DB` y `Favorites`) 🔒 | T100 |
 | [x] | T102 | Importador automático transaccional JSON → SQLite (`Zero Data Loss` + `.bak`) 🔒 | T101 |
 | [x] | T103 | Caché persistente L2 en SQLite (`repository_cache.go`: Home y Detalle completo) 🔒 | T101 |
 | [x] | T104 | Integración en `internal/app/nucleo.go`: conexión única, caché L1+L2 y cierre WAL en `Cerrar` 🔒 | T102, T103 |
-| [ ] | T105 | Verificación integral, build Windows `.exe` sin CGO y cierre v1.6.0 (regla T90) | T99–T104 |
-
-## Notas v1.6 (T99–T105)
-
-### T99 — Dependencia modernc.org/sqlite
-
-- **Resultado:** `go get modernc.org/sqlite@v1.59.0` + `go mod tidy`; `modernc.org/sqlite v1.59.0` queda como `require` directo (sin `// indirect`) y no aparece `github.com/mattn/go-sqlite3`. Comprobaciones en verde: `gofmt -l .` sin salida; `CGO_ENABLED=0 go test -count=1 ./internal/db/...` → `ok`; `go list -m all | grep -i sqlite` → solo `modernc.org/sqlite v1.59.0`; `go vet ./...`; `go vet -tags integration ./...`; `go build ./...`; `go test -race -count=1 ./...` → todo `ok`, **435 `--- PASS` de primer nivel (716 incluyendo subtests)** antes → **435 (716)** después.
-- **Archivos tocados:** `go.mod`, `go.sum`, `internal/db/driver_sqlite.go` (nuevo, solo `import _ "modernc.org/sqlite"`), `PROGRESO.md`, `Dockerfile` (autorizado explícitamente por el usuario en la sesión).
-- **Desviaciones:** (1) Se fijó `modernc.org/sqlite@v1.59.0` en lugar de `@latest` (`v1.64.0`) porque `v1.60.0+` exige Go ≥ 1.26 y la imagen base es `golang:1.25-bookworm`; `v1.59.0` es la última versión con `go 1.25.0`. (2) En `Dockerfile` se fijó la CLI de Wails a `v2.16.0` (misma que `go.mod`) porque `@latest` resolvió a `v2.17.7`, que exige Go ≥ 1.26 y rompía `docker compose build`; sin este cambio no se puede construir la imagen (antes se usó una imagen local temporal equivalente). (3) Los `.go` del worktree tenían CRLF (fantasma T36); se normalizaron a LF sin cambio de contenido (`git diff` de esos archivos vacío). (4) `frontend/dist` (gitignored) no existía y se generó con `npm ci && npm run build` dentro del contenedor para que `go vet`/`go build`/`go test` puedan resolver `//go:embed`; no se tocó ningún archivo versionado de `frontend/`.
-- **Pendientes:** listo para **T100** (driver `"sqlite"` registrado y dependencia directa consolidada en `go.mod`/`go.sum`).
-
-### T100 — Base SQLite (conexión, PRAGMAs, corrupción y migrations)
-
-- **Resultado:** `gofmt -l .` sin salida; `go vet ./...` y `go vet -tags integration ./...` en verde; `go build ./...` en verde; `go test -race -count=1 ./...` → todos los paquetes `ok`; `CGO_ENABLED=0 go test -count=1 ./internal/db/...` → `ok`; `internal/app/portabilidad_test.go` en verde dentro de `./...`. Recuento real: **443 `--- PASS` de primer nivel (731 con subtests)** antes 435 (716) → **+8 tests nuevos** (`migrations_test.go`, 7 subtests del de constraints). `internal/db`: 43 → 51 tests.
-- **Archivos tocados:** `internal/db/sqlite.go` (nuevo), `internal/db/migrations.go` (nuevo), `internal/db/migrations_test.go` (nuevo), `docs/firmas/db.md`, `PROGRESO.md`. `internal/db/driver_sqlite.go` se mantuvo intacto; `db.go` y `favoritos.go` no se tocaron.
-- **Desviaciones:** ninguna de contrato. Detalle de implementación: antes de renombrar `comfort_anime.db` a `.bak` se elimina un `.bak` previo (en Windows `os.Rename` falla si el destino existe) y los sidecars `-wal`/`-shm` se renombran a `.bak` (o se limpian si el rename falla) después de cerrar la conexión; la versión futura (`user_version > EsquemaActual`) se devuelve como error en español sin tratarse como corrupción.
-- **Pendientes:** listo para **T101** (repositorios SQLite de `watch_progress` y `favorites`); `abrirSQLite`, `cerrarSQLite` y `migrarEsquema` quedan disponibles en el paquete `db` y el esquema v1 ya se crea al abrir.
-
-### T101 — Repositorios SQLite `watch_progress` y `favorites`
-
-- **Resultado:** `gofmt -l .` sin salida; `go vet ./...` y `go vet -tags integration ./...` en verde; `go build ./...` en verde; `go test -race -count=1 ./...` con todos los paquetes `ok`; `CGO_ENABLED=0 go test -count=1 ./internal/db/...` → `ok`. Recuento real: **443 `--- PASS` de primer nivel (731 con subtests)** antes → **443 (731)** después (sin tests nuevos; los 51 de `internal/db` son los 43 originales + 8 de T100, todos verdes con `-race`). `internal/app/app_e2e_test.go` también en verde.
-- **Archivos tocados:** `internal/db/db.go`, `internal/db/repository_progress.go` (nuevo), `internal/db/repository_favorites.go` (nuevo), `internal/db/favoritos.go` (eliminado: su contenido pasó a `repository_favorites.go`), `internal/db/db_test.go`, `internal/db/historial_reciente_test.go`, `internal/db/favoritos_test.go`, `internal/app/app_e2e_test.go` (solo línea 1078 → `db.NombreArchivoDB`), `docs/firmas/db.md`, `PROGRESO.md`.
-- **Desviaciones / ajustes de tests:** (1) **Gotcha SQLite para T102+:** `current_time` es palabra clave (`CURRENT_TIME`); un `SELECT current_time` devuelve la hora como texto. Todas las consultas nuevas citan `"current_time"` (también en `INSERT`/`ON CONFLICT` del repositorio y en el helper de test); no se tocó el esquema de `migrations.go`. (2) `TestArchivoVacioYEInexistenteEmpiezanVacios` («no existe») y `TestFavoritosInicialVacio`: `Open`/`OpenFavorites` ahora sí inicializan `comfort_anime.db` con el esquema v1 al abrir, así que ya no queda el directorio vacío; las aserciones comprueban base creada, 0 registros y ausencia de `.bak`. (3) `TestDeleteAnimeInexistenteDevuelveCeroSinError`: el subtest «sin registros no crea el archivo» conserva el nombre pero ahora comprueba que el no-op no crea `.bak` ni registros (la base ya existe tras `Open`); el subtest «con registros» compara bytes de `comfort_anime.db`. (4) `TestAddNuevoDevuelveTrueYPersiste` ya no exige JSON indentado (verifica reabriendo), `TestFavoritosEscrituraAtomicaNoDejaTemporales` verifica el orden de `List` (`AddedAt` desc: anime-3, anime-1) y `TestFavoritosYHistorialConviveEnMismoDirectorio` comprueba las tablas `watch_progress` y `favorites` dentro de `comfort_anime.db`. (5) `favoritos_test.go`: `abrirFavoritos` y las aperturas directas del test de corrupción registran `Close` para liberar WAL en Windows. (6) Mismo comportamiento de contrato T22/T41/T42 (solo cambia el motor a SQLite; `favoritos.go` desaparece sin código JSON muerto).
-- **Pendientes:** listo para **T102** (importador transaccional JSON → SQLite; recordar citar `"current_time"` al insertar) y **T103** (caché L2); `DB.Favorites()` comparte ya la misma `*sql.DB` de `DB` para T104, mientras `OpenFavorites` mantiene su propia conexión para compatibilidad y tests. `DB.Close()` vacía WAL y cierra; `Favorites.Close()` solo cierra en instancias de `OpenFavorites` (no-op sobre `DB.Favorites()`).
-
-### T102 — Importador automático transaccional JSON → SQLite
-
-- **Resultado:** `gofmt -l .` sin salida; `go vet ./...` y `go vet -tags integration ./...` en verde; `go build ./...` en verde; `go test -race -count=1 ./...` con todos los paquetes `ok`; `CGO_ENABLED=0 go test -count=1 ./internal/db/...` → `ok`. Recuento real: **443 `--- PASS` de primer nivel (731 con subtests)** antes → **451 (739)** después (**+8 tests nuevos** en `internal/db/importer_test.go`); `internal/db`: 51 → 59 tests.
-- **Archivos tocados:** `internal/db/importer.go` (nuevo), `internal/db/importer_test.go` (nuevo), `internal/db/db.go` (solo `Open`: llama a `importarJSONLegado(sqlDB, dir, time.Now())` tras `abrirSQLite` y cierra `sqlDB` si falla), `docs/firmas/db.md`, `PROGRESO.md`.
-- **Desviaciones:** ninguna de contrato. Detalle de implementación: los JSON corruptos se respaldan a `.bak` con `slog.Warn` tras leer/parsear ambos archivos y antes de la transacción (la lectura de ambos archivos ocurre primero, así un error real de E/S no renombra nada); los `.bak` de archivos válidos/vacíos se crean solo tras `tx.Commit()`; `"current_time"` va citado en columna y `excluded` del `INSERT` de `watch_progress` (gotcha T101); el rollback se prueba con `abrirSQLite` directo y un trigger `BEFORE INSERT` temporal.
-- **Pendientes:** listo para **T103** (caché L2 `repository_cache.go`); el importador ya se ejecuta automáticamente en cada `Open(dir)` y es idempotente mediante `app_meta['json_migrated_v1']`.
-
-### T103 — Caché persistente L2 en SQLite
-
-- **Resultado:** `gofmt -l .` sin salida; `go vet ./...` y `go vet -tags integration ./...` en verde; `go build ./...` en verde; `go test -race -count=1 ./...` con todos los paquetes `ok`; `CGO_ENABLED=0 go test -count=1 ./internal/db/...` → `ok`. Recuento real: **451 `--- PASS` de primer nivel (739 con subtests)** antes → **459 (747)** después (**+8 tests nuevos** en `internal/db/cache_sql_test.go`); `internal/db`: 59 → 67 tests.
-- **Archivos tocados:** `internal/db/repository_cache.go` (nuevo), `internal/db/cache_sql_test.go` (nuevo), `internal/db/db.go` (solo `Cache()` y `PruneExpired()` best-effort al final de `Open`; se respetó `importarJSONLegado` y su cierre de `sqlDB`), `docs/firmas/db.md`, `PROGRESO.md`.
-- **Desviaciones:** ninguna de contrato. Detalle de implementación: `CacheStore` comparte `d.mu`, `sqlDB`, `cerrado` y el reloj de `*DB`; todas las operaciones bloquean `d.mu` (serializa también el test de concurrencia `-race`); `leerPayload` usa `QueryRow().Scan` (cierra la fila) antes de cualquier `DELETE`, evitando bloquear el pool de una conexión; la limpieza de entradas caducadas/corruptas en lectura es best-effort con `slog.Warn` si el `DELETE` fallara; en `TestCacheSQLPruneExpiredLimpiaAlReabrir` se siembran fechas relativas a `time.Now()` real porque `Open` ejecuta `PruneExpired` con el reloj real.
-- **Pendientes:** listo para **T104** (integración en `internal/app/nucleo.go`: conexión única, caché L1+L2 y cierre WAL en `Cerrar`); `DB.Cache()` expone `GetHome/SetHome/GetDetail/SetDetail/DeleteDetail/PruneExpired` con reloj inyectable y sin persistir jamás `VideoSource` (Regla 9).
-
-### T104 — Integración SQLite y caché L2 en el núcleo
-
-- **Resultado:** `gofmt -l .` sin salida; `go vet ./...` y `go vet -tags integration ./...` en verde; `go build ./...` en verde; `go test -race -count=1 ./...` con todos los paquetes `ok`; `CGO_ENABLED=0 go test -count=1 ./internal/db/...` → `ok`; `go list -deps ./internal/app | grep wailsapp` vacío (`P2`); `TestNucleoPortableSinWailsNiRutasDeUsuario` → PASS (`P2`/`P3`); `git diff app.go main.go frontend/` vacío. Recuento real: **459 `--- PASS` de primer nivel (747 con subtests)** antes → **465 (755)** después (**+6 tests nuevos** y +2 subtests en `internal/app/nucleo_sqlite_test.go`).
-- **Archivos tocados:** `internal/app/nucleo.go`, `internal/app/nucleo_sqlite_test.go` (nuevo), `docs/firmas/app.md`, `PROGRESO.md`. `internal/app/app_e2e_test.go` no necesitó cambios (ambos E2E offline siguen clavados en verde).
-- **Desviaciones:** ninguna de contrato. Detalle de implementación: `lote(ctx, st, proveedor, id)` recibe ahora `proveedor` (único call site en `nucleo.go`) para persistir/borrar con la clave canónica `(proveedor, id)`; `cacheSQLAbierta()` suelta `n.mu` antes de cualquier llamada a SQLite; `Home` y `Detalle` ignoran `db.ErrCerrado` al leer/escribir L2 y degradan silenciosamente a memoria/red.
-- **Pendientes:** listo para **T105** (verificación integral, build Windows `.exe` sin CGO y cierre v1.6.0 según regla T90).
+| [x] | T105 | Verificación integral, build Windows `.exe` sin CGO y cierre v1.6.0 (regla T90) | T99–T104 |
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 
@@ -169,8 +125,12 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Modo `tactiles` (T95)**: la rama del script ya **no espera `.btn`** en el Home (nunca aparece: se espera `.fila .carrusel .tarjeta`); mide el Home sano, **fuerza** el error de una fila rechazando `GetHomeSection` (restaurado en `try/finally`) para cubrir el `.btn` «Reintentar» y **falla si no mide nada** (anti falso verde). Cobertura real: 2 `.btn` por ancho (360/768/1280) y **0 `.chip`** (el Home no los renderiza). Nota larga en `docs/PROGRESO_v1.5.1.md`.
 - **`pageerror` del dev server (T96)**: `Cannot read properties of null (reading 'nodes')` es **ruido del dev server** (pila solo en `/wails/ipc.js`, 0 apariciones de `nodes` en `frontend/src`, **0 pageerror en el bundle de producción**); **no afecta al `.exe`**. La comparación con T89b y la ausencia en el `.exe` son **inferencias, no mediciones** (`docs/investigacion/pageerror_nodes.md`).
 - **Cierre v1.5.1 (T98)**: `productVersion` 1.5.1, entrada **Corregido** en el CHANGELOG (solo el scroll del detalle), notas largas de T95–T97b en `docs/PROGRESO_v1.5.1.md`, `AGENTS.md`/`DESARROLLO.md`/`00_REGLAS.md` al día y fichas T95–T98 en `tareas/archivo/`. **`frontend/package.json.md5` pasa a ignorarse** (decisión del humano: `.gitignore` + `git rm --cached`). Sin tag ni release.
+- **SQLite `comfort_anime.db` (T99–T105, v1.6.0)**: motor `modernc.org/sqlite v1.59.0` (Go 1.25, sin CGO; `Dockerfile` fija Wails CLI `v2.16.0`), modo WAL (`synchronous = NORMAL`, `foreign_keys = ON`, `busy_timeout = 5000`, `_txlock=immediate`), esquema `user_version = 1`. **Gotcha SQLite:** `current_time` es palabra clave → citar siempre `"current_time"` en SQL sobre `watch_progress`. Migración única transaccional `historial.json`/`favoritos.json` → `.bak` controlada por `app_meta['json_migrated_v1']`; `http_cache` (L2, TTL 10 min) persiste **solo** Home y Detalle con `Complete == true` (jamás `VideoSource`, Regla 9). Notas largas en `docs/PROGRESO_v1.6.md`.
+- **Cierre v1.6.0 (T105)**: `productVersion` 1.6.0, entrada `1.6.0` en `CHANGELOG.md`, `build/bin/miapp.exe` compilado (16,75 MB), `465` tests de primer nivel (`755` con subtests) verdes con `-race` y `CGO_ENABLED=0`, fichas `T99–T105` en `tareas/archivo/`. Sin tag ni release.
 
 ## Pendientes activos
+
+- **Prueba manual pendiente con `build/bin/miapp.exe` de la v1.6.0 (humano)**: (a) arrancar sobre `%AppData%\miapp` con `historial.json` y `favoritos.json` reales → verificar creación de `comfort_anime.db`, `historial.json.bak` y `favoritos.json.bak`, e historial lateral + favoritos intactos; (b) reproducir un episodio real HLS/MP4 verificando guardado de progreso cada ~5 s y vaciado limpio del archivo `-wal` al cerrar la ventana.
 
 - **Foco del cajón**: el `inert` de T89 impide que `Tab` alcance el contenido de fondo y, desde **T89b**, el velo «Cerrar historial» tampoco es tabulable (`tabindex="-1"` en `frontend/src/BarraLateral.svelte`). Queda **1 fuga**: el `<body>` (respaldo del documento al final de la lista de tabulables). Bajarla a 0 exigiría una trampa de foco explícita; es deuda de producto, no un fallo del cajón.
 - **«Episodios siguientes»**: quedó **FUERA** de la v1.4.0 (ver la tabla de correspondencia en `docs/PROGRESO_v1.4.md`) y sigue siendo una idea de producto sin tarea. La **pantalla completa** ya está hecha y cerrada (T91–T94, v1.5.0 preparada).
@@ -195,3 +155,4 @@ Bloques movidos (texto literal en los destinos; índice por bloque):
 - Ver `docs/PROGRESO_v1.2.md`, sección «Cierres de la v1.2.x (T56–T59)».
 - Ver `docs/PROGRESO_v1.3.md`, sección «Resúmenes largos y ejecución T64–T68».
 - Ver `docs/PROGRESO_v1.4.md`, sección «Ejecución T69–T89b».
+- Ver `docs/PROGRESO_v1.6.md`, sección «Notas de ejecución (texto literal de PROGRESO.md)».

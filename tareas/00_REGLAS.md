@@ -12,6 +12,7 @@ internal/
     nucleo.go             registro, proxy, caché, historial, favoritos, Home
     retomar.go            "Retomar" y "Siguiente ▸"                       (T46)
     portabilidad_test.go  guardia P2/P3 con go/parser
+    nucleo_sqlite_test.go tests de integración SQLite + caché L2          (T104)
     app_e2e_test.go       E2E offline (flujo completo / AnimeAV1)
     *_integration_test.go  E2E y smoke con red real (tag integration)
   logx/                   # slog + redacción de secretos                  (T01)
@@ -41,17 +42,24 @@ internal/
     testdata/             # manifiestos .m3u8 de prueba
   cache/                  # caché en memoria con TTL                      (T21)
     cache.go
-  db/                     # historial y favoritos (JSON en disco)         (T22, T42)
-    db.go  favoritos.go
+  db/                     # persistencia SQLite comfort_anime.db (WAL, sin CGO) (T99–T103)
+    driver_sqlite.go      registro del driver modernc.org/sqlite          (T99)
+    sqlite.go             apertura, DSN, PRAGMAs y respaldo .db.bak       (T100)
+    migrations.go         PRAGMA user_version = 1 y DDL transaccional     (T100)
+    db.go                 DB compartida, Close (WAL) y sub-repositorios   (T101–T103)
+    repository_progress.go  repositorio watch_progress                    (T101)
+    repository_favorites.go repositorio favorites                         (T101)
+    importer.go           migración transaccional JSON → SQLite (.bak)    (T102)
+    repository_cache.go   caché persistente L2 http_cache (Home/Detalle)  (T103)
 docs/
   firmas/                 # firmas reales por paquete (httpx.md, models.md, ...)
   investigacion/          # notas de investigación (animeav1.md, home.md)
   img/                    # capturas para la documentación
   BITACORA.md             # historial; NO se lee por defecto
   DESARROLLO.md           # guía de desarrollo
-  PROGRESO_v1.0.md … PROGRESO_v1.5.md  PROGRESO_v1.5.1.md  PROGRESO_embeds_adds.md  # historiales
+  PROGRESO_v1.0.md … PROGRESO_v1.5.md  PROGRESO_v1.5.1.md  PROGRESO_v1.6.md  PROGRESO_embeds_adds.md  # historiales
 tareas/
-  archivo/                # fichas cerradas (T01–T98)
+  archivo/                # fichas cerradas (T01–T105)
 frontend/
   index.html              # documento HTML (meta referrer no-referrer, lang="es")
   src/
