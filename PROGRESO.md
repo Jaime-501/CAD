@@ -98,6 +98,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T109 | Popover `SelectorTema.svelte` integrado en `BarraTitulo` y acceso en modo estrecho | T108 |
 | [x] | T110 | Higiene semántica, Design System unificado (`<Icono>`, `--fav`, `--ring`) y Rail colapsado de `60 px` | T108 |
 | [x] | T111 | Buscador y Home Desktop Pro (campo unificado, `Ctrl+K`/`/`, píldora `▶` y CTAs en vacíos) | T109, T110 |
+| [x] | T112 | `VistaDetalle` Cinematográfica (Ficha Hero con backdrop AA, fix `"0 episodios"`, esqueleto y CTA desktop) | T110 |
 
 ## Notas v1.7 (T106–T117)
 
@@ -218,6 +219,27 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `frontend/src/VistaBusqueda.svelte`, `frontend/src/VistaInicio.svelte`, `frontend/src/GridFavoritos.svelte`, `frontend/src/TarjetaAnime.svelte`, `PROGRESO.md`.
 - **Desviaciones:** ninguna.
 - **Pendientes:** listo para **T112** (`VistaDetalle` cinematográfica).
+
+### T112 — `VistaDetalle` Cinematográfica (Ficha Hero, fix `"0 episodios"`, esqueleto y CTA desktop)
+- **Resultado:**
+  - `src/etiquetas.test.ts`: `OK (32 comprobaciones)`
+  - `src/pantallacompleta.test.ts`: `OK (50 comprobaciones)`
+  - `src/temas.test.ts`: `OK (77 comprobaciones)`
+  - `src/ventana.test.ts`: `OK (48 comprobaciones)`
+  - `src/ventana_nativa.test.ts`: `OK (37 comprobaciones)`
+  - `src/views.test.ts`: `OK (13 comprobaciones)`
+  - `npm run check`: `svelte-check found 0 errors and 0 warnings`
+  - `npm run build`: compilado en `2.85s` (`frontend/dist/` generado)
+  - `grep -rn 'wailsjs' frontend/src`: solo `frontend/src/api.ts`
+  - `grep -rn '<main\b' frontend/src`: solo `App.svelte:194` (sin `<main>` anidados; la coincidencia en `api.ts:87` es el tipo TS `main.DetalleResultado`)
+  - `gofmt -l .`: sin salida
+  - `go vet ./...` y `go vet -tags integration ./...`: sin errores
+  - `go build ./...`: sin errores
+  - `go test -race -count=1 ./...`: 12/12 paquetes con tests en verde (`internal/app` 3.753s, `cache` 1.076s, `db` 5.065s, `httpx` 1.062s, `logx` 1.031s, `models` 1.032s, `scraper` 1.016s, `scraper/animeav1` 6.141s, `scraper/embeds` 1.452s, `scraper/jkanime` 8.229s, `scraper/jkanime/extractors` 1.698s, `stream` 1.372s).
+  - Invariantes preservados: `medirSinopsis()` intacta y síncrona (T97b), restauración de scroll (T66/T67) sin tocar, y `BarraAccion.svelte` intacta en `< 900 px` (T80).
+- **Archivos tocados:** `frontend/src/CabeceraVista.svelte`, `frontend/src/VistaDetalle.svelte`, `PROGRESO.md`.
+- **Desviaciones:** ninguna.
+- **Pendientes:** listo para **T113** (navegación rápida de episodios con rangos y mejora visual de `TarjetaEpisodio`).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 

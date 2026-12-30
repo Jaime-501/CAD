@@ -68,25 +68,45 @@
     align-items: center;
     flex-shrink: 0;
   }
-  /* El icono de 20 px es más ancho que el glifo "←" que sustituye; se recorta
-     el padding lateral (14.27 px) para que el botón conserve su ancho exterior
-     y la fila de la cabecera no cambie en ≥ 900 px. */
+  /* Botón secundario elegante para que el foco visual primario recaiga en el
+     CTA principal de la ficha (T112). */
   .atras {
     display: inline-flex;
     align-items: center;
     flex-shrink: 0;
-    padding: var(--sp-2) 14.27px;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
     border-radius: var(--r-md);
-    border: none;
-    background: var(--brand-500);
-    color: var(--on-brand);
-    font-weight: bold;
+    border: var(--border-width, 1px) solid var(--border);
+    background: var(--surface-chip);
+    color: var(--text-1);
+    font-weight: var(--fw-semibold);
     cursor: pointer;
     white-space: nowrap;
+    transition:
+      background var(--dur-fast) var(--ease-std),
+      border-color var(--dur-fast) var(--ease-std),
+      transform var(--dur-fast) var(--ease-std);
+    -webkit-tap-highlight-color: transparent;
   }
-  /* El icono de 20 px no debe agrandar el alto de la caja del botón (hoy 31 px). */
+  /* El icono de 20 px no debe agrandar el alto de la caja del botón. */
   .atras :global(svg) {
     margin-block: calc(-1 * var(--sp-1));
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .atras:hover {
+      background: var(--surface-chip-hover);
+      border-color: var(--border-strong);
+    }
+  }
+  .atras:focus-visible {
+    outline: none;
+    box-shadow: var(--ring);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .atras {
+      transition: none;
+    }
   }
 
   /* Modo estrecho (< 900 px): táctiles, una línea con elipsis y cabecera fija. */

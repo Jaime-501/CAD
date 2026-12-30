@@ -21,7 +21,9 @@
   import { medirColumnas, revelar } from './revelar';
   import BarraAccion from './BarraAccion.svelte';
   import BotonFavorito from './BotonFavorito.svelte';
+  import Btn from './Btn.svelte';
   import CabeceraVista from './CabeceraVista.svelte';
+  import Esqueleto from './Esqueleto.svelte';
   import EstadoVista from './EstadoVista.svelte';
   import Insignia from './Insignia.svelte';
   import Icono from './Icono.svelte';
@@ -182,6 +184,16 @@
   // T67: reintenta la restauración pendiente con cada cambio de la lista.
   $: intentarRestaurarScroll(episodios.length, $episodesComplete);
 
+  // T112: total real de episodios (evita mostrar "0 episodios" en JKAnime
+  // mientras `total_episodes` llega en 0 y la lista real viene por AJAX).
+  $: totalEpisodiosVisible =
+    $currentDetail && $currentDetail.total_episodes > 0
+      ? $currentDetail.total_episodes
+      : episodios.length;
+
+  // T112: recuento de episodios marcados como vistos para el resumen desktop.
+  $: vistosCount = episodios.filter((ep) => $progressMap[ep.id]?.is_watched).length;
+
   /** Tipo del detalle en texto amable (T34): `tv-anime` → `TV`; vacío si no hay. */
   $: tipoEtiqueta = etiquetaTipo($currentDetail?.type ?? '');
 
@@ -306,10 +318,38 @@
   {#if error}
     <EstadoVista variante="error" titulo="No se pudo cargar el detalle" texto={error} />
   {:else if cargando && !$currentDetail}
-    <EstadoVista variante="cargando" titulo="Cargando detalle…" />
+    <section
+      class="ficha ficha-esqueleto"
+      role="status"
+      aria-busy="true"
+      aria-label="Cargando detalle"
+    >
+      <div class="esqueleto-portada">
+        <Esqueleto ancho="210px" alto="315px" radio="var(--r-lg)" />
+      </div>
+      <div class="esqueleto-datos">
+        <div class="esqueleto-chips">
+          <Esqueleto ancho="88px" alto="24px" radio="var(--r-full)" />
+          <Esqueleto ancho="54px" alto="24px" radio="var(--r-full)" />
+          <Esqueleto ancho="104px" alto="24px" radio="var(--r-full)" />
+        </div>
+        <div class="esqueleto-lineas">
+          <Esqueleto ancho="100%" alto="16px" radio="var(--r-sm)" />
+          <Esqueleto ancho="96%" alto="16px" radio="var(--r-sm)" />
+          <Esqueleto ancho="88%" alto="16px" radio="var(--r-sm)" />
+          <Esqueleto ancho="62%" alto="16px" radio="var(--r-sm)" />
+        </div>
+      </div>
+    </section>
   {:else if $currentDetail}
     <section class="ficha">
       {#if $currentDetail.cover !== ''}
+        <div
+          class="ficha-backdrop"
+          aria-hidden="true"
+          style:background-image={`url("${$currentDetail.cover}")`}
+        ></div>
+        <div class="ficha-scrim" aria-hidden="true"></div>
         <div class="portada-marco">
           <img class="portada" src={$currentDetail.cover} alt={$currentDetail.title} />
         </div>
@@ -333,10 +373,12 @@
               {$currentDetail.status}
             </Insignia>
           {/if}
-          <Insignia tono="neutro">
-            {$currentDetail.total_episodes}
-            {$currentDetail.total_episodes === 1 ? 'episodio' : 'episodios'}
-          </Insignia>
+          {#if totalEpisodiosVisible > 0}
+            <Insignia tono="neutro">
+              {totalEpisodiosVisible}
+              {totalEpisodiosVisible === 1 ? 'episodio' : 'episodios'}
+            </Insignia>
+          {/if}
         </div>
         {#if $currentDetail.genres?.length}
           <ul class="generos">
@@ -361,18 +403,20 @@
             </button>
           {/if}
         {/if}
-        <button
-          type="button"
-          class="continuar"
-          disabled={!episodioContinuar}
-          on:click={continuar}
-        >
-          {#if episodioContinuar}
-            Continuar · Ep. {episodioContinuar.number}
-          {:else}
-            Continuar
+        <div class="acciones-ficha">
+          <Btn onClick={accion.accion} disabled={!episodioContinuar && !episodioInicio}>
+            <Icono slot="icono-izq" nombre="play" tam={20} />
+            {accion.etiqueta}
+          </Btn>
+          {#if episodioContinuar && episodioInicio && episodioContinuar.id !== episodioInicio.id}
+            <Btn variante="secundario" onClick={reiniciar}>
+              Reiniciar · Ep. {episodioInicio.number}
+            </Btn>
           {/if}
-        </button>
+          {#if vistosCount > 0}
+            <span class="resumen-progreso">{vistosCount} de {totalEpisodiosVisible} vistos</span>
+          {/if}
+        </div>
       </div>
     </section>
 
@@ -437,16 +481,79 @@
     margin: 0 auto;
   }
   .ficha {
+    position: relative;
+    overflow: hidden;
     display: flex;
     gap: var(--sp-5);
     margin-bottom: 2rem;
     background: var(--surface-card);
-    border: 1px solid var(--border-subtle);
+    border: var(--border-width, 1px) solid var(--border);
     border-radius: var(--r-xl);
     box-shadow: var(--sh-card);
     padding: var(--sp-4);
   }
+  .ficha-backdrop {
+    position: absolute;
+    inset: -24px;
+    background-size: cover;
+    background-position: center 25%;
+    filter: blur(var(--blur-lg)) saturate(1.2);
+    opacity: 0.24;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .ficha-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(
+      --hero-scrim,
+      linear-gradient(
+        105deg,
+        rgba(9, 13, 22, 0.9) 15%,
+        rgba(15, 23, 42, 0.76) 60%,
+        rgba(9, 13, 22, 0.95) 100%
+      )
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .ficha-backdrop {
+      display: none;
+    }
+    .ficha {
+      background: var(--bg-1);
+    }
+  }
+  .esqueleto-portada {
+    flex-shrink: 0;
+    width: 210px;
+    max-width: 100%;
+  }
+  .esqueleto-portada :global(.esqueleto) {
+    max-width: 100%;
+  }
+  .esqueleto-datos {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+    padding-top: var(--sp-1);
+  }
+  .esqueleto-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .esqueleto-lineas {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
   .portada-marco {
+    position: relative;
+    z-index: 1;
     box-sizing: border-box;
     flex-shrink: 0;
     width: 220px;
@@ -466,8 +573,12 @@
     background: var(--bg-2);
   }
   .datos {
+    position: relative;
+    z-index: 1;
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
   .metadatos {
     display: flex;
@@ -522,19 +633,16 @@
     font-weight: var(--fw-semibold);
     cursor: pointer;
   }
-  .continuar {
-    padding: 10px var(--sp-4);
-    border-radius: var(--r-md);
-    border: none;
-    background: var(--brand-500);
-    color: var(--on-brand);
-    font-weight: bold;
-    cursor: pointer;
+  .acciones-ficha {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+    margin-top: auto;
   }
-  .continuar:disabled {
-    background: var(--bg-2);
+  .resumen-progreso {
     color: var(--text-3);
-    cursor: not-allowed;
+    font-size: var(--fs-sm);
   }
   .fila-titular {
     display: flex;
@@ -663,9 +771,12 @@
     .contenedor {
       padding: 0 var(--gutter) var(--sp-4);
     }
-    /* T80: el botón "Continuar" en línea se sustituye por la CTA fija. */
-    .continuar {
+    /* T80/T112: la fila de acciones desktop se oculta; manda la CTA fija. */
+    .acciones-ficha {
       display: none;
+    }
+    .esqueleto-portada {
+      align-self: center;
     }
     /* T80: deja hueco para la CTA fija (solo cuando está visible). */
     .contenedor.con-cta {
