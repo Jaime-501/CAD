@@ -8,6 +8,7 @@
   import { cargarHistorial, NOMBRE_PROVEEDOR } from './historial';
   import { retomar } from './retomar';
   import { disposeEvents, initEvents, search, searchState } from './stores';
+  import { inicializarTema } from './temas';
   import Toast from './Toast.svelte';
   import { drawerOpen, isNarrow, limpiarBusqueda, pestanaHome } from './ui';
   import { tituloContextoVentana } from './ventana_nativa';
@@ -40,6 +41,7 @@
   }
 
   onMount(() => {
+    inicializarTema();
     // window.go solo lo inyecta el dev server de Wails (:34115),
     // no el servidor de Vite (:5173)
     puente = typeof window !== 'undefined' && Boolean((window as any).go);

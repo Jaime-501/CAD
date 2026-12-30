@@ -16,6 +16,7 @@
     --surface-chip-hover: rgba(255, 255, 255, .09);
 
     /* Bordes */
+    --border-width: 1px;
     --border-subtle: rgba(255, 255, 255, .06);
     --border: rgba(255, 255, 255, .08);
     --border-strong: rgba(255, 255, 255, .20);
@@ -48,6 +49,10 @@
     /* Velos */
     --scrim: rgba(0, 0, 0, 0.65);
     --scrim-strong: rgba(0, 0, 0, 0.75);
+    --hero-scrim: linear-gradient(to bottom, rgba(9, 13, 22, 0.55), var(--bg-0));
+    --ambient-bg:
+        radial-gradient(60% 50% at 0% 0%, color-mix(in srgb, var(--brand-500) 12%, transparent), transparent 70%),
+        radial-gradient(60% 50% at 100% 100%, color-mix(in srgb, var(--indigo) 12%, transparent), transparent 70%);
 
     /* Radios */
     --r-sm: 6px;
@@ -175,14 +180,14 @@ html {
     min-height: 100%;
     color-scheme: dark;
     text-align: center;
-    color: white;
+    color: var(--text-1);
 }
 
 body {
     min-height: 100dvh;
     background: transparent;
     margin: 0;
-    color: white;
+    color: var(--text-1);
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
     text-size-adjust: 100%;
@@ -209,9 +214,7 @@ body::before {
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background:
-        radial-gradient(60% 50% at 0% 0%, color-mix(in srgb, var(--brand-500) 12%, transparent), transparent 70%),
-        radial-gradient(60% 50% at 100% 100%, color-mix(in srgb, var(--indigo) 12%, transparent), transparent 70%);
+    background: var(--ambient-bg);
 }
 
 /* T71: fuentes locales, subconjunto latin con peso variable (cubre español).
@@ -286,4 +289,407 @@ input {
         backdrop-filter: none !important;
         -webkit-backdrop-filter: none !important;
     }
+}
+
+/* ==========================================================================
+   T108: Motor de 6 temas (esmeralda vive en :root como base por defecto).
+   Regla cinematográfica: el contenedor de vídeo `.marco` mantiene fondo
+   oscuro `#05070e` incluso en los temas claros (cute, cinnamoroll).
+   ========================================================================== */
+
+[data-theme="esmeralda"] {
+    color-scheme: dark;
+}
+
+/* --- 1. Cyberpunk (HUD Táctico Cyberdeck / Battledeck) --- */
+[data-theme="cyberpunk"] {
+    color-scheme: dark;
+
+    --bg-0: #0a0a0d;
+    --bg-1: #131116;
+    --bg-2: #1c171e;
+
+    --surface-glass: rgba(19, 17, 22, 0.88);
+    --surface-card: #161218;
+    --surface-panel: rgba(19, 17, 22, 0.94);
+    --surface-input: #100e13;
+    --surface-chip: rgba(201, 78, 80, 0.08);
+    --surface-chip-hover: rgba(116, 212, 220, 0.14);
+    --surface-titlebar: rgba(10, 10, 13, 0.96);
+    --surface-sidebar: #100e13;
+
+    --border-width: 1px;
+    --border-subtle: rgba(201, 78, 80, 0.34);
+    --border: #9e3d42;
+    --border-strong: #c96567;
+    --border-accent: #74d4dc;
+
+    --text-1: #dcf7fa;
+    --text-2: #9ad8de;
+    --text-3: #df7a7c;
+    --text-4: #b25a5d;
+
+    --brand-400: #74d4dc;
+    --brand-500: #e0525e;
+    --brand-600: #ff1675;
+    --brand-glow: #74d4dc;
+    --brand-teal: #00b6b9;
+    --on-brand: #08080b;
+    --grad-brand: linear-gradient(90deg, #e0525e, #ff1675);
+    --grad-chip-active: linear-gradient(135deg, #74d4dc, #00b6b9);
+
+    --info: #74d4dc;
+    --alert: #ff1675;
+    --danger: #ff6b7a;
+    --fav: #feae34;
+    --indigo: #00b6b9;
+
+    --scrim: rgba(8, 8, 11, 0.78);
+    --scrim-strong: rgba(8, 8, 11, 0.88);
+    --hero-scrim: linear-gradient(to bottom, rgba(10, 10, 13, 0.62), var(--bg-0));
+    --ambient-bg:
+        radial-gradient(60% 45% at 0% 0%, rgba(224, 82, 94, 0.10), transparent 70%),
+        radial-gradient(55% 45% at 100% 100%, rgba(116, 212, 220, 0.09), transparent 70%),
+        repeating-linear-gradient(0deg, rgba(116, 212, 220, 0.018) 0 1px, transparent 1px 4px);
+
+    --r-sm: 0px;
+    --r-md: 0px;
+    --r-lg: 0px;
+    --r-xl: 0px;
+    --r-full: 0px;
+
+    --sh-card: 0 8px 24px rgba(0, 0, 0, 0.65);
+    --sh-panel: 0 16px 40px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(116, 212, 220, 0.16);
+    --sh-glow: 0 0 16px -2px rgba(116, 212, 220, 0.45);
+    --sh-card-hover: 0 12px 28px rgba(0, 0, 0, 0.78), 0 0 18px -4px rgba(116, 212, 220, 0.35);
+    --ring: 0 0 0 2px var(--bg-0), 0 0 0 4px #74d4dc;
+
+    --font-sans: "Bahnschrift", "Consolas", "Inter Variable", system-ui, sans-serif;
+    --font-display: "Bahnschrift", "Consolas", "Outfit Variable", system-ui, sans-serif;
+}
+
+[data-theme="cyberpunk"] h1,
+[data-theme="cyberpunk"] h2,
+[data-theme="cyberpunk"] h3,
+[data-theme="cyberpunk"] .btn,
+[data-theme="cyberpunk"] .chip,
+[data-theme="cyberpunk"] .insignia {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+[data-theme="cyberpunk"] .btn,
+[data-theme="cyberpunk"] .chip,
+[data-theme="cyberpunk"] .insignia {
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+
+[data-theme="cyberpunk"] .btn {
+    position: relative;
+}
+
+[data-theme="cyberpunk"] .btn::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 7px;
+    height: 7px;
+    background: linear-gradient(225deg, #74d4dc 50%, transparent 50%);
+    pointer-events: none;
+}
+
+[data-theme="cyberpunk"] .ficha,
+[data-theme="cyberpunk"] .selector {
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+    border-color: var(--border);
+}
+
+[data-theme="cyberpunk"] .ficha {
+    position: relative;
+    background-image:
+        linear-gradient(to right, #74d4dc 0 18px, transparent 18px),
+        linear-gradient(to bottom, #74d4dc 0 18px, transparent 18px),
+        repeating-linear-gradient(
+            -45deg,
+            rgba(0, 182, 185, 0.28) 0 4px,
+            transparent 4px 10px
+        );
+    background-size: 18px 2px, 2px 18px, 84px 8px;
+    background-position: 0 0, 0 0, calc(100% - 14px) calc(100% - 6px);
+    background-repeat: no-repeat;
+}
+
+[data-theme="cyberpunk"] .barra-relleno {
+    background: repeating-linear-gradient(
+        90deg,
+        #74d4dc 0 4px,
+        rgba(8, 8, 11, 0.85) 4px 6px
+    ) !important;
+}
+
+[data-theme="cyberpunk"] aside.barra {
+    border-right: 1px solid var(--border);
+    background-image: repeating-linear-gradient(
+        180deg,
+        rgba(201, 78, 80, 0.48) 0 1px,
+        transparent 1px 10px
+    );
+    background-size: 6px 100%;
+    background-position: right 0 top 0;
+    background-repeat: no-repeat;
+}
+
+/* --- 2. Cute Pastel (Claro AA fresa / lavanda) --- */
+[data-theme="cute"] {
+    color-scheme: light;
+
+    --bg-0: #fff5f9;
+    --bg-1: #fffafd;
+    --bg-2: #fce7f3;
+
+    --surface-glass: rgba(255, 245, 249, 0.86);
+    --surface-card: #ffffff;
+    --surface-panel: rgba(255, 255, 255, 0.94);
+    --surface-input: #ffffff;
+    --surface-chip: rgba(219, 39, 119, 0.08);
+    --surface-chip-hover: rgba(219, 39, 119, 0.16);
+    --surface-titlebar: rgba(255, 245, 249, 0.94);
+    --surface-sidebar: #fdf2f8;
+
+    --border-width: 1px;
+    --border-subtle: rgba(190, 24, 93, 0.12);
+    --border: rgba(219, 39, 119, 0.22);
+    --border-strong: rgba(190, 24, 93, 0.36);
+    --border-accent: rgba(219, 39, 119, 0.48);
+
+    --text-1: #4a1936;
+    --text-2: #702853;
+    --text-3: #933b70;
+    --text-4: #a85c89;
+
+    --brand-400: #ec4899;
+    --brand-500: #db2777;
+    --brand-600: #be185d;
+    --brand-glow: #f472b6;
+    --brand-teal: #a855f7;
+    --on-brand: #ffffff;
+    --grad-brand: linear-gradient(90deg, #db2777, #9333ea);
+    --grad-chip-active: linear-gradient(135deg, #db2777, #a855f7);
+
+    --info: #9333ea;
+    --alert: #be123c;
+    --danger: #b91c1c;
+    --fav: #d97706;
+    --indigo: #a855f7;
+
+    --scrim: rgba(74, 25, 54, 0.35);
+    --scrim-strong: rgba(74, 25, 54, 0.55);
+    --hero-scrim: linear-gradient(to bottom, rgba(255, 245, 249, 0.52), var(--bg-0));
+    --ambient-bg:
+        radial-gradient(55% 45% at 0% 0%, rgba(236, 72, 153, 0.16), transparent 70%),
+        radial-gradient(55% 45% at 100% 100%, rgba(168, 85, 247, 0.14), transparent 70%);
+
+    --r-sm: 12px;
+    --r-md: 18px;
+    --r-lg: 24px;
+    --r-xl: 30px;
+    --r-full: 9999px;
+
+    --sh-card: 0 8px 24px rgba(190, 24, 93, 0.08);
+    --sh-panel: 0 16px 36px rgba(190, 24, 93, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --sh-glow: 0 8px 20px -4px rgba(219, 39, 119, 0.35);
+    --sh-card-hover: 0 14px 30px -8px rgba(190, 24, 93, 0.18), 0 0 0 1px rgba(236, 72, 153, 0.25);
+    --ring: 0 0 0 2px var(--bg-0), 0 0 0 4px #db2777;
+}
+
+/* --- 3. Cinnamoroll (Claro AA Sanrio nube / cielo) --- */
+[data-theme="cinnamoroll"] {
+    color-scheme: light;
+
+    --bg-0: #f0f8ff;
+    --bg-1: #f8fcff;
+    --bg-2: #e0f2fe;
+
+    --surface-glass: rgba(240, 248, 255, 0.88);
+    --surface-card: #ffffff;
+    --surface-panel: rgba(255, 255, 255, 0.95);
+    --surface-input: #ffffff;
+    --surface-chip: rgba(2, 132, 199, 0.08);
+    --surface-chip-hover: rgba(2, 132, 199, 0.15);
+    --surface-titlebar: rgba(240, 248, 255, 0.94);
+    --surface-sidebar: #eaf6ff;
+
+    --border-width: 1px;
+    --border-subtle: rgba(2, 132, 199, 0.12);
+    --border: rgba(2, 132, 199, 0.22);
+    --border-strong: rgba(2, 132, 199, 0.38);
+    --border-accent: rgba(2, 132, 199, 0.50);
+
+    --text-1: #0f304d;
+    --text-2: #1f4c73;
+    --text-3: #3d688c;
+    --text-4: #5e84a3;
+
+    --brand-400: #38bdf8;
+    --brand-500: #0284c7;
+    --brand-600: #0369a1;
+    --brand-glow: #7dd3fc;
+    --brand-teal: #ec4899;
+    --on-brand: #ffffff;
+    --grad-brand: linear-gradient(90deg, #0284c7, #db2777);
+    --grad-chip-active: linear-gradient(135deg, #0284c7, #0369a1);
+
+    --info: #0284c7;
+    --alert: #db2777;
+    --danger: #b91c1c;
+    --fav: #d97706;
+    --indigo: #ec4899;
+
+    --scrim: rgba(15, 48, 77, 0.34);
+    --scrim-strong: rgba(15, 48, 77, 0.54);
+    --hero-scrim: linear-gradient(to bottom, rgba(240, 248, 255, 0.52), var(--bg-0));
+    --ambient-bg:
+        radial-gradient(60% 45% at 0% 0%, rgba(56, 189, 248, 0.18), transparent 70%),
+        radial-gradient(55% 45% at 100% 100%, rgba(244, 114, 182, 0.14), transparent 70%);
+
+    --r-sm: 14px;
+    --r-md: 20px;
+    --r-lg: 26px;
+    --r-xl: 32px;
+    --r-full: 9999px;
+
+    --sh-card: 0 8px 24px rgba(2, 132, 199, 0.08);
+    --sh-panel: 0 16px 36px rgba(2, 132, 199, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    --sh-glow: 0 8px 20px -4px rgba(2, 132, 199, 0.30);
+    --sh-card-hover: 0 14px 30px -8px rgba(2, 132, 199, 0.18), 0 0 0 1px rgba(56, 189, 248, 0.30);
+    --ring: 0 0 0 2px var(--bg-0), 0 0 0 4px #0284c7;
+}
+
+/* Regla cinematográfica: el marco del reproductor siempre oscuro */
+[data-theme="cute"] .marco,
+[data-theme="cinnamoroll"] .marco {
+    background: #05070e;
+}
+
+/* --- 4. Pixel Art 16-bit Arcade --- */
+[data-theme="pixelart"] {
+    color-scheme: dark;
+
+    --bg-0: #181425;
+    --bg-1: #1f1a30;
+    --bg-2: #262b44;
+
+    --surface-glass: #1f1a30;
+    --surface-card: #262b44;
+    --surface-panel: #1f1a30;
+    --surface-input: #181425;
+    --surface-chip: #262b44;
+    --surface-chip-hover: #3a4466;
+    --surface-titlebar: #120f1d;
+    --surface-sidebar: #1b1729;
+
+    --border-width: 2px;
+    --border-subtle: #3a4466;
+    --border: #5a6988;
+    --border-strong: #8b9bb4;
+    --border-accent: #feae34;
+
+    --text-1: #f4f4f4;
+    --text-2: #c0cbdc;
+    --text-3: #99a7be;
+    --text-4: #707e96;
+
+    --brand-400: #feae34;
+    --brand-500: #63c74d;
+    --brand-600: #3e8948;
+    --brand-glow: #feae34;
+    --brand-teal: #63c74d;
+    --on-brand: #181425;
+    --grad-brand: linear-gradient(90deg, #63c74d, #feae34);
+    --grad-chip-active: linear-gradient(135deg, #feae34, #f77622);
+
+    --info: #2ce8f5;
+    --alert: #e43b44;
+    --danger: #ff6b6b;
+    --fav: #feae34;
+    --indigo: #733e39;
+
+    --scrim: rgba(11, 9, 18, 0.80);
+    --scrim-strong: rgba(11, 9, 18, 0.90);
+    --hero-scrim: linear-gradient(to bottom, rgba(24, 20, 37, 0.65), var(--bg-0));
+    --ambient-bg:
+        radial-gradient(rgba(90, 105, 136, 0.22) 1px, transparent 1px) 0 0 / 16px 16px;
+
+    --r-sm: 0px;
+    --r-md: 0px;
+    --r-lg: 0px;
+    --r-xl: 0px;
+    --r-full: 0px;
+
+    --blur-sm: 0px;
+    --blur-md: 0px;
+    --blur-lg: 0px;
+
+    --sh-card: 4px 4px 0px #0b0912;
+    --sh-panel: 4px 4px 0px #0b0912;
+    --sh-glow: 4px 4px 0px #0b0912;
+    --sh-card-hover: 4px 4px 0px #feae34;
+    --ring: 0 0 0 2px #181425, 0 0 0 4px #feae34;
+
+    --font-sans: "Consolas", "Courier New", ui-monospace, monospace;
+    --font-display: "Consolas", "Courier New", ui-monospace, monospace;
+}
+
+/* --- 5. Sólido (mate opaco + color de acento libre) --- */
+[data-theme="solido"] {
+    color-scheme: dark;
+
+    --bg-0: #111318;
+    --bg-1: #191c24;
+    --bg-2: #232733;
+
+    --surface-glass: #191c24;
+    --surface-card: #191c24;
+    --surface-panel: #191c24;
+    --surface-input: #111318;
+    --surface-chip: #232733;
+    --surface-chip-hover: #2d3240;
+    --surface-titlebar: #111318;
+    --surface-sidebar: #161920;
+
+    --border-width: 1px;
+    --border-subtle: #232733;
+    --border: #2c3140;
+    --border-strong: #40475c;
+    --border-accent: color-mix(in srgb, var(--custom-accent, #6366f1) 55%, transparent);
+
+    --text-1: #f3f4f6;
+    --text-2: #d1d5db;
+    --text-3: #9ca3af;
+    --text-4: #6b7280;
+
+    --brand-400: color-mix(in srgb, var(--custom-accent, #6366f1) 85%, #ffffff);
+    --brand-500: var(--custom-accent, #6366f1);
+    --brand-600: color-mix(in srgb, var(--custom-accent, #6366f1) 82%, #000000);
+    --brand-glow: var(--custom-accent, #6366f1);
+    --brand-teal: var(--custom-accent, #6366f1);
+    --on-brand: var(--custom-on-accent, #ffffff);
+    --grad-brand: var(--custom-accent, #6366f1);
+    --grad-chip-active: var(--custom-accent, #6366f1);
+
+    --indigo: var(--custom-accent, #6366f1);
+
+    --hero-scrim: linear-gradient(to bottom, rgba(17, 19, 24, 0.65), var(--bg-0));
+    --ambient-bg: none;
+
+    --blur-sm: 0px;
+    --blur-md: 0px;
+    --blur-lg: 0px;
+
+    --sh-card: 0 2px 8px rgba(0, 0, 0, 0.32);
+    --sh-panel: 0 4px 16px rgba(0, 0, 0, 0.38);
+    --sh-glow: none;
+    --sh-card-hover: 0 4px 14px rgba(0, 0, 0, 0.42);
+    --ring: 0 0 0 2px var(--bg-0), 0 0 0 4px var(--custom-accent, #6366f1);
 }

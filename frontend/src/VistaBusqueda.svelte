@@ -7,6 +7,7 @@
   import { navegarA, type SeleccionAnime } from './views';
   import VistaInicio from './VistaInicio.svelte';
   import Icono from './Icono.svelte';
+  import SelectorTema from './SelectorTema.svelte';
   import TarjetaAnime from './TarjetaAnime.svelte';
   import EstadoVista from './EstadoVista.svelte';
   import Esqueleto from './Esqueleto.svelte';
@@ -91,7 +92,12 @@
 </script>
 
 <main class="contenedor">
-  <h1>Buscador de anime</h1>
+  <div class="encabezado" class:con-selector={!puente}>
+    <h1>Buscador de anime</h1>
+    {#if !puente}
+      <SelectorTema />
+    {/if}
+  </div>
 
   <div class="buscador">
     <div class="campo">
@@ -170,6 +176,20 @@
     text-align: left;
     max-width: 1100px;
     margin: 0 auto;
+  }
+  .encabezado {
+    display: contents;
+  }
+  .encabezado.con-selector {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-4);
+  }
+  .encabezado.con-selector h1 {
+    margin: 0;
+    text-align: left;
   }
   h1 {
     text-align: center;

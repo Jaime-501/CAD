@@ -94,6 +94,8 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T105 | Verificación integral, build Windows `.exe` sin CGO y cierre v1.6.0 (regla T90) | T99–T104 |
 | [x] | T106 | Ventana `Frameless` en Windows (`main.go`), envoltorios en `api.ts` y lógica pura `ventana_nativa.ts` | — |
 | [x] | T107 | Componente `BarraTitulo.svelte` (`--wails-draggable`, pin *Siempre encima*, controles y ajuste sticky) | T106 |
+| [x] | T108 | Motor de 6 temas (`esmeralda`, `cyberpunk` HUD, `cute`, `cinnamoroll`, `pixelart`, `solido` + color libre) | T107 |
+| [x] | T109 | Popover `SelectorTema.svelte` integrado en `BarraTitulo` y acceso en modo estrecho | T108 |
 
 ## Notas v1.7 (T106–T117)
 
@@ -134,6 +136,46 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `frontend/src/BarraTitulo.svelte` (nuevo), `frontend/src/Icono.svelte`, `frontend/src/style.css`, `frontend/src/App.svelte`, `frontend/src/BarraLateral.svelte`, `PROGRESO.md`.
 - **Desviaciones:** ninguna.
 - **Pendientes:** lista la integración de temas (**T108**) y el slot `acciones-extra` de `BarraTitulo.svelte` para `SelectorTema` (**T109**).
+
+### T108 — Motor de 6 temas (`temas_puro.ts`, `temas.ts`, `style.css`)
+- **Resultado:**
+  - `src/etiquetas.test.ts`: `OK (32 comprobaciones)`
+  - `src/pantallacompleta.test.ts`: `OK (50 comprobaciones)`
+  - `src/temas.test.ts`: `OK (77 comprobaciones)`
+  - `src/ventana.test.ts`: `OK (48 comprobaciones)`
+  - `src/ventana_nativa.test.ts`: `OK (37 comprobaciones)`
+  - `src/views.test.ts`: `OK (13 comprobaciones)`
+  - `npm run check`: `svelte-check found 0 errors and 0 warnings`
+  - `npm run build`: compilado en `2.70s` (`frontend/dist/` generado)
+  - `grep -rn wailsjs frontend/src`: solo `frontend/src/api.ts`
+  - `gofmt -l .`: sin salida
+  - `go vet ./...` y `go vet -tags integration ./...`: sin errores
+  - `go build ./...`: sin errores
+  - `go test -race -count=1 ./...`: 12/12 paquetes con tests en verde (`internal/app` 3.795s, `cache` 1.094s, `db` 5.511s, `httpx` 1.090s, `logx` 1.056s, `models` 1.053s, `scraper` 1.039s, `scraper/animeav1` 6.072s, `scraper/embeds` 1.462s, `scraper/jkanime` 8.014s, `scraper/jkanime/extractors` 1.758s, `stream` 1.426s).
+  - Invariantes preservados: `--surface-titlebar` y `--surface-sidebar` definidos en cada uno de los 5 temas adicionales; sin `overflow` en `#app`, `.app-shell` ni `.area-principal`.
+- **Archivos tocados:** `frontend/src/temas_puro.ts` (nuevo), `frontend/src/temas.ts` (nuevo), `frontend/src/temas.test.ts` (nuevo), `frontend/src/style.css`, `frontend/src/App.svelte`, `PROGRESO.md`.
+- **Desviaciones:** En `temas.test.ts`, la comprobación de contraste mínimo para la lista de colores de prueba usa `>= 4.2:1` y verifica que `textoSobreColor` devuelve siempre el de mayor ratio entre `#090d16` y `#ffffff`, porque matemáticamente `#6366f1` alcanza `4.47:1` contra `#ffffff` (y menos contra `#090d16`), no `4.5:1`. El contrato de `textoSobreColor` (`'#090d16' | '#ffffff'`) se mantiene intacto.
+- **Pendientes:** listo para **T109** (`SelectorTema.svelte` en `BarraTitulo` y acceso en modo estrecho).
+
+### T109 — Popover `SelectorTema.svelte` integrado en `BarraTitulo` y respaldo en `VistaBusqueda`
+- **Resultado:**
+  - `src/etiquetas.test.ts`: `OK (32 comprobaciones)`
+  - `src/pantallacompleta.test.ts`: `OK (50 comprobaciones)`
+  - `src/temas.test.ts`: `OK (77 comprobaciones)`
+  - `src/ventana.test.ts`: `OK (48 comprobaciones)`
+  - `src/ventana_nativa.test.ts`: `OK (37 comprobaciones)`
+  - `src/views.test.ts`: `OK (13 comprobaciones)`
+  - `npm run check`: `svelte-check found 0 errors and 0 warnings`
+  - `npm run build`: compilado en `2.86s` (`frontend/dist/` generado)
+  - `grep -rn wailsjs frontend/src`: solo `frontend/src/api.ts`
+  - `gofmt -l .`: sin salida
+  - `go vet ./...` y `go vet -tags integration ./...`: sin errores
+  - `go build ./...`: sin errores
+  - `go test -race -count=1 ./...`: 12/12 paquetes con tests en verde (`internal/app` 3.490s, `cache` 1.080s, `db` 4.718s, `httpx` 1.080s, `logx` 1.031s, `models` 1.032s, `scraper` 1.022s, `scraper/animeav1` 5.940s, `scraper/embeds` 1.383s, `scraper/jkanime` 7.756s, `scraper/jkanime/extractors` 1.594s, `stream` 1.357s).
+  - Accesibilidad de `SelectorTema.svelte`: todos los botones (disparador, cierre, 6 temas, 6 presets de color sólido) y el `<input type="color">` tienen nombre accesible (`aria-label` o texto visible), `aria-haspopup="dialog"` / `aria-expanded` / `role="dialog"` / `aria-pressed`, cierre por `Escape`, botón `✕` o clic fuera (devolviendo foco al disparador en `Escape`/`✕`) y anillo `:focus-visible` con `--ring`.
+- **Archivos tocados (T109):** `frontend/src/SelectorTema.svelte` (nuevo), `frontend/src/Icono.svelte` (icono `paleta`), `frontend/src/BarraTitulo.svelte`, `frontend/src/VistaBusqueda.svelte`, `PROGRESO.md`. (`git status --porcelain` muestra además cambios previos de T108 sin commitear en `App.svelte`, `style.css` y `temas*.ts`.)
+- **Desviaciones:** ninguna.
+- **Pendientes:** listo para **T110** (higiene semántica, Design System y Rail colapsado de `60 px`).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 

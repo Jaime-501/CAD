@@ -15,6 +15,7 @@
     ventanaSiempreEncima,
   } from './api';
   import Icono from './Icono.svelte';
+  import SelectorTema from './SelectorTema.svelte';
   import { crearControladorVentana } from './ventana_nativa';
 
   /** Subtítulo contextual vivo de la vista activa. */
@@ -67,6 +68,10 @@
 
   <div class="controles">
     <slot name="acciones-extra" />
+
+    <div class="slot-tema">
+      <SelectorTema compacto />
+    </div>
 
     <button
       type="button"
@@ -181,6 +186,12 @@
     height: 100%;
     flex-shrink: 0;
     --wails-draggable: no-drag;
+  }
+
+  .slot-tema {
+    display: flex;
+    align-items: center;
+    padding-right: var(--sp-2);
   }
 
   .ctrl {
