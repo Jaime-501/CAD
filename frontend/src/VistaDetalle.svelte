@@ -284,7 +284,7 @@
   });
 </script>
 
-<main class="contenedor" class:con-cta={$isNarrow && $currentDetail && episodios.length > 0}>
+<div class="contenedor" class:con-cta={$isNarrow && $currentDetail && episodios.length > 0}>
   <CabeceraVista
     fija
     nivel={1}
@@ -416,7 +416,7 @@
   {:else}
     <EstadoVista variante="vacio" titulo="Sin detalle disponible." />
   {/if}
-</main>
+</div>
 
 {#if $isNarrow && $currentDetail && episodios.length > 0}
   <BarraAccion

@@ -96,6 +96,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T107 | Componente `BarraTitulo.svelte` (`--wails-draggable`, pin *Siempre encima*, controles y ajuste sticky) | T106 |
 | [x] | T108 | Motor de 6 temas (`esmeralda`, `cyberpunk` HUD, `cute`, `cinnamoroll`, `pixelart`, `solido` + color libre) | T107 |
 | [x] | T109 | Popover `SelectorTema.svelte` integrado en `BarraTitulo` y acceso en modo estrecho | T108 |
+| [x] | T110 | Higiene semántica, Design System unificado (`<Icono>`, `--fav`, `--ring`) y Rail colapsado de `60 px` | T108 |
 
 ## Notas v1.7 (T106–T117)
 
@@ -176,6 +177,26 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados (T109):** `frontend/src/SelectorTema.svelte` (nuevo), `frontend/src/Icono.svelte` (icono `paleta`), `frontend/src/BarraTitulo.svelte`, `frontend/src/VistaBusqueda.svelte`, `PROGRESO.md`. (`git status --porcelain` muestra además cambios previos de T108 sin commitear en `App.svelte`, `style.css` y `temas*.ts`.)
 - **Desviaciones:** ninguna.
 - **Pendientes:** listo para **T110** (higiene semántica, Design System y Rail colapsado de `60 px`).
+
+### T110 — Higiene semántica, Design System y Rail colapsado de `60 px`
+- **Resultado:**
+  - `src/etiquetas.test.ts`: `OK (32 comprobaciones)`
+  - `src/pantallacompleta.test.ts`: `OK (50 comprobaciones)`
+  - `src/temas.test.ts`: `OK (77 comprobaciones)`
+  - `src/ventana.test.ts`: `OK (48 comprobaciones)`
+  - `src/ventana_nativa.test.ts`: `OK (37 comprobaciones)`
+  - `src/views.test.ts`: `OK (13 comprobaciones)`
+  - `npm run check`: `svelte-check found 0 errors and 0 warnings`
+  - `npm run build`: compilado en `3.01s` (`frontend/dist/` generado)
+  - `grep -rn 'wailsjs' frontend/src`: solo `frontend/src/api.ts`
+  - `grep -rn '<main\b' frontend/src`: solo `App.svelte:194` (sin `<main>` anidados en las 3 vistas; la coincidencia en `api.ts:87` es el tipo TS `main.DetalleResultado`).
+  - `gofmt -l .`: sin salida
+  - `go vet ./...` y `go vet -tags integration ./...`: sin errores
+  - `go build ./...`: sin errores
+  - `go test -race -count=1 ./...`: 12/12 paquetes con tests en verde (`internal/app` 3.972s, `cache` 1.080s, `db` 4.975s, `httpx` 1.058s, `logx` 1.045s, `models` 1.027s, `scraper` 1.016s, `scraper/animeav1` 6.188s, `scraper/embeds` 1.445s, `scraper/jkanime` 8.072s, `scraper/jkanime/extractors` 1.656s, `stream` 1.356s).
+- **Archivos tocados:** `frontend/src/VistaBusqueda.svelte`, `frontend/src/VistaDetalle.svelte`, `frontend/src/VistaReproductor.svelte`, `frontend/src/TarjetaAnime.svelte`, `frontend/src/BotonFavorito.svelte`, `frontend/src/FilaAnimes.svelte`, `frontend/src/TarjetaHistorial.svelte`, `frontend/src/BarraLateral.svelte`, `PROGRESO.md`.
+- **Desviaciones:** ninguna.
+- **Pendientes:** listo para **T111** (buscador y Home desktop Pro).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 

@@ -20,6 +20,7 @@
    */
   import { onMount, tick } from 'svelte';
   import type { models } from './api';
+  import Icono from './Icono.svelte';
   import TarjetaAnime from './TarjetaAnime.svelte';
 
   export let titulo: string;
@@ -75,9 +76,7 @@
           disabled={!puedeIzquierda}
           on:click={() => desplazar(-1)}
         >
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-            <path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2" fill="none" />
-          </svg>
+          <Icono nombre="chevron-izq" tam={16} />
         </button>
         <button
           type="button"
@@ -86,9 +85,7 @@
           disabled={!puedeDerecha}
           on:click={() => desplazar(1)}
         >
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-            <path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" />
-          </svg>
+          <Icono nombre="chevron-der" tam={16} />
         </button>
       </div>
     {/if}

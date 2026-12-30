@@ -697,7 +697,7 @@
   }
 </script>
 
-<main class="contenedor">
+<div class="contenedor">
   <CabeceraVista
     nivel={1}
     titulo={$seleccion?.title ?? 'Reproductor'}
@@ -789,7 +789,7 @@
   {#if fuenteActual}
     <SelectorFuente {fuentes} filtro={filtroIdioma} actual={indice} elegir={elegirFuente} />
   {/if}
-</main>
+</div>
 
 <style>
   .contenedor {

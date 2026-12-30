@@ -91,7 +91,7 @@
   }
 </script>
 
-<main class="contenedor">
+<div class="contenedor">
   <div class="encabezado" class:con-selector={!puente}>
     <h1>Buscador de anime</h1>
     {#if !puente}
@@ -168,7 +168,7 @@
          de `home` se conserva: no se repite la petición). -->
     <VistaInicio onAbrir={abrir} />
   {/if}
-</main>
+</div>
 
 <style>
   .contenedor {

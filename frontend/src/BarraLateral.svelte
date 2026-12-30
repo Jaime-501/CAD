@@ -33,9 +33,12 @@
     borrarProveedor,
     borrarTodo,
     cargarHistorial,
+    fraccionProgreso,
     historial,
     historialEstado,
+    numeroDeEpisodio,
     proveedorDe,
+    tituloVisible,
     type GrupoHistorial,
   } from './historial';
   import type { RetomarResultado } from './retomar';
@@ -44,6 +47,7 @@
   import Btn from './Btn.svelte';
   import Esqueleto from './Esqueleto.svelte';
   import EstadoVista from './EstadoVista.svelte';
+  import Icono from './Icono.svelte';
   import type { models } from './api';
 
   /** Resolución del clic: la cablea `App.svelte` con `retomar` (T50). */
@@ -70,6 +74,8 @@
   let confirmando = false;
   let temporizadorConfirmacion: ReturnType<typeof setTimeout> | null = null;
   let botonCancelar: HTMLButtonElement | null = null;
+  /** Portadas del rail contraído (T110) que fallaron al cargar. */
+  let fallosRail: Record<string, boolean> = {};
 
   onDestroy(() => {
     for (const temporizador of Object.values(temporizadores)) clearTimeout(temporizador);
@@ -204,7 +210,12 @@
     class:contraida={!$isNarrow && $sidebarCollapsed}
   >
     <div class="cabecera">
-      <span class="titulo">Continuar viendo</span>
+      <span class="titulo">
+        Continuar viendo
+        {#if ($isNarrow || !$sidebarCollapsed) && $historial.length > 0}
+          <span class="contador-total">{$historial.length}</span>
+        {/if}
+      </span>
       <button
         bind:this={boton}
         type="button"
@@ -219,17 +230,11 @@
         on:click={alternar}
       >
         {#if $isNarrow}
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" fill="none" />
-          </svg>
+          <Icono nombre="cerrar" tam={16} />
         {:else if $sidebarCollapsed}
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-            <path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" />
-          </svg>
+          <Icono nombre="chevron-der" tam={16} />
         {:else}
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-            <path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2" fill="none" />
-          </svg>
+          <Icono nombre="chevron-izq" tam={16} />
         {/if}
       </button>
     </div>
@@ -264,14 +269,7 @@
                   aria-label="Borrar historial de {grupo.nombre}"
                   on:click={() => alBorrarProveedor(grupo)}
                 >
-                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
-                    <path
-                      d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      fill="none"
-                    />
-                  </svg>
+                  <Icono nombre="papelera" tam={16} />
                 </button>
               </h2>
               {#each grupo.items as item (claveDe(item))}
@@ -286,6 +284,38 @@
             </section>
           {/each}
         {/if}
+      {:else if $historial.length > 0}
+        <div class="rail">
+          {#each $historial.slice(0, 8) as item (claveDe(item))}
+            {@const clave = claveDe(item)}
+            {@const titulo = tituloVisible(item)}
+            {@const inicial = titulo.trim().charAt(0).toUpperCase() || '—'}
+            {@const ep = numeroDeEpisodio(item)}
+            {@const pct = Math.round(fraccionProgreso(item) * 100)}
+            <button
+              type="button"
+              class="rail-item"
+              aria-label="Retomar {titulo}"
+              title={ep ? `${titulo} · ${ep}` : titulo}
+              disabled={resolviendoId !== null}
+              on:click={() => void alRetomar(item)}
+            >
+              {#if item.cover_url !== '' && !fallosRail[clave]}
+                <img
+                  src={item.cover_url}
+                  alt=""
+                  loading="lazy"
+                  on:error={() => (fallosRail = { ...fallosRail, [clave]: true })}
+                />
+              {:else}
+                <span class="rail-inicial" aria-hidden="true">{inicial}</span>
+              {/if}
+              <span class="rail-progreso" aria-hidden="true">
+                <span class="rail-progreso-relleno" style="width: {pct}%"></span>
+              </span>
+            </button>
+          {/each}
+        </div>
       {/if}
     </div>
     {#if ($isNarrow || !$sidebarCollapsed) && $historial.length > 0}
@@ -324,12 +354,19 @@
        transparenten). Opaque también en escritorio. */
     background: var(--surface-sidebar, var(--bg-1));
     color: var(--text-1);
-    border-right: 1px solid var(--border);
+    border-right: var(--border-width, 1px) solid var(--border);
     text-align: left;
     transition: width 180ms ease;
   }
   .barra.contraida {
-    width: 56px;
+    width: 60px;
+  }
+  .barra.contraida .cabecera {
+    justify-content: center;
+    padding: var(--sp-3) var(--sp-2);
+  }
+  .barra.contraida .cuerpo {
+    padding: var(--sp-3) var(--sp-2);
   }
   .cabecera {
     box-sizing: border-box;
@@ -341,9 +378,89 @@
   }
   .titulo {
     flex: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
     font-weight: bold;
     white-space: nowrap;
     overflow: hidden;
+  }
+  .contador-total {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: var(--r-full);
+    background: var(--surface-chip);
+    border: var(--border-width, 1px) solid var(--border-subtle);
+    color: var(--brand-400);
+    font-size: var(--fs-xs);
+    font-weight: var(--fw-semibold);
+  }
+  .rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+  .rail-item {
+    position: relative;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    overflow: hidden;
+    background: var(--surface-card);
+    border: var(--border-width, 1px) solid var(--border-subtle);
+    border-radius: var(--r-md);
+    color: var(--brand-400);
+    font-family: inherit;
+    cursor: pointer;
+    transition:
+      border-color var(--dur-fast) var(--ease-std),
+      transform var(--dur-fast) var(--ease-std);
+  }
+  .rail-item img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .rail-inicial {
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-bold);
+  }
+  .rail-progreso {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--scrim);
+  }
+  .rail-progreso-relleno {
+    display: block;
+    height: 100%;
+    background: var(--brand-500);
+  }
+  .rail-item:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .rail-item:focus-visible {
+    outline: none;
+    box-shadow: var(--ring);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .rail-item:hover:not(:disabled) {
+      border-color: var(--brand-400);
+      transform: translateY(-1px);
+    }
   }
   .barra.contraida .titulo {
     display: none;
