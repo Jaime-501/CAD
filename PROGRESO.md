@@ -97,6 +97,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T108 | Motor de 6 temas (`esmeralda`, `cyberpunk` HUD, `cute`, `cinnamoroll`, `pixelart`, `solido` + color libre) | T107 |
 | [x] | T109 | Popover `SelectorTema.svelte` integrado en `BarraTitulo` y acceso en modo estrecho | T108 |
 | [x] | T110 | Higiene semántica, Design System unificado (`<Icono>`, `--fav`, `--ring`) y Rail colapsado de `60 px` | T108 |
+| [x] | T111 | Buscador y Home Desktop Pro (campo unificado, `Ctrl+K`/`/`, píldora `▶` y CTAs en vacíos) | T109, T110 |
 
 ## Notas v1.7 (T106–T117)
 
@@ -197,6 +198,26 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `frontend/src/VistaBusqueda.svelte`, `frontend/src/VistaDetalle.svelte`, `frontend/src/VistaReproductor.svelte`, `frontend/src/TarjetaAnime.svelte`, `frontend/src/BotonFavorito.svelte`, `frontend/src/FilaAnimes.svelte`, `frontend/src/TarjetaHistorial.svelte`, `frontend/src/BarraLateral.svelte`, `PROGRESO.md`.
 - **Desviaciones:** ninguna.
 - **Pendientes:** listo para **T111** (buscador y Home desktop Pro).
+
+### T111 — Buscador y Home Desktop Pro (campo unificado, `Ctrl+K`/`/`, píldora `▶` y CTAs en vacíos)
+- **Resultado:**
+  - `src/etiquetas.test.ts`: `OK (32 comprobaciones)`
+  - `src/pantallacompleta.test.ts`: `OK (50 comprobaciones)`
+  - `src/temas.test.ts`: `OK (77 comprobaciones)`
+  - `src/ventana.test.ts`: `OK (48 comprobaciones)`
+  - `src/ventana_nativa.test.ts`: `OK (37 comprobaciones)`
+  - `src/views.test.ts`: `OK (13 comprobaciones)`
+  - `npm run check`: `svelte-check found 0 errors and 0 warnings`
+  - `npm run build`: compilado en `4.45s` (`frontend/dist/` generado)
+  - `grep -rn 'wailsjs' frontend/src`: solo `frontend/src/api.ts`
+  - `gofmt -l .`: sin salida
+  - `go vet ./...` y `go vet -tags integration ./...`: sin errores
+  - `go build ./...`: sin errores
+  - `go test -race -count=1 ./...`: 12/12 paquetes con tests en verde (`internal/app` 3.464s, `cache` 1.083s, `db` 4.705s, `httpx` 1.054s, `logx` 1.032s, `models` 1.030s, `scraper` 1.018s, `scraper/animeav1` 5.772s, `scraper/embeds` 1.384s, `scraper/jkanime` 7.871s, `scraper/jkanime/extractors` 1.591s, `stream` 1.357s).
+  - Geometría de `TarjetaAnime.svelte`: preservada por CSS (`flex: 0 0 140px`, `.portada` con `width: calc(100% + 2px); margin: 0 -1px; aspect-ratio: 2 / 3; overflow: hidden` → `140×210 px`, `.titulo` intacto → `263.8 px` totales, `alt=""` conservado). La comprobación en vivo de `overflowH = 0` en navegador queda para `T116` (`verificar_ui.mjs`).
+- **Archivos tocados:** `frontend/src/VistaBusqueda.svelte`, `frontend/src/VistaInicio.svelte`, `frontend/src/GridFavoritos.svelte`, `frontend/src/TarjetaAnime.svelte`, `PROGRESO.md`.
+- **Desviaciones:** ninguna.
+- **Pendientes:** listo para **T112** (`VistaDetalle` cinematográfica).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 

@@ -15,6 +15,7 @@
    * imprescindible para que `flex-basis` no se ensanche con títulos largos.
    */
   import type { models } from './api';
+  import Icono from './Icono.svelte';
 
   export let anime: models.Anime;
   export let onAbrir: (a: models.Anime) => void;
@@ -22,7 +23,12 @@
 </script>
 
 <button type="button" class="tarjeta" title={anime.title} on:click={() => onAbrir(anime)}>
-  <img src={anime.cover_url} alt="" loading="lazy" decoding="async" />
+  <div class="portada">
+    <img src={anime.cover_url} alt="" loading="lazy" decoding="async" />
+    <span class="play-hover" aria-hidden="true">
+      <Icono nombre="play" tam={16} />
+    </span>
+  </div>
   {#if etiqueta !== undefined && etiqueta !== ''}
     <span class="etiqueta">{etiqueta}</span>
   {/if}
@@ -61,20 +67,46 @@
     outline: none;
     box-shadow: var(--ring);
   }
-  /* Portada (T76): `aspect-ratio` 2:3 en lugar de `height` fijo. Con el ancho
-     del padding box (138 px por el borde de 1 px) el `aspect-ratio` daría
-     138×207 y la tarjeta perdería 3 px de alto (260,8 en vez de 263,8). Para
-     conservarla, la portada ocupa el ancho COMPLETO del marco (140 px) con
-     `calc(100% + 2px)` y márgenes negativos: pasa a 140×210 y la tarjeta sigue
-     en 263,8. La portada gana así 2 px de ancho (antes 138 px) y queda en 2:3
-     exacto; `overflow: hidden` recorta lo que sobresale del marco. */
-  .tarjeta img {
-    display: block;
+  /* Portada (T76/T111): envoltorio `aspect-ratio` 2:3 de ancho completo del
+     marco (140 px) con `calc(100% + 2px)` y márgenes negativos para conservar
+     140×210 exactos y la altura total de 263,8 px. `overflow: hidden` recorta
+     el zoom en hover y la píldora de reproducción. */
+  .portada {
+    position: relative;
     width: calc(100% + 2px);
     margin: 0 -1px;
     aspect-ratio: 2 / 3;
-    object-fit: cover;
+    overflow: hidden;
     background: var(--bg-2);
+  }
+  .portada img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--dur-fast) var(--ease-std);
+  }
+  /* Píldora decorativa de reproducción en hover (T111): invisible en reposo y
+     visible solo en punteros finos (P6). */
+  .play-hover {
+    position: absolute;
+    right: var(--sp-2);
+    bottom: var(--sp-2);
+    width: 34px;
+    height: 34px;
+    border-radius: var(--r-full);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--grad-brand);
+    color: var(--on-brand);
+    box-shadow: var(--sh-glow);
+    opacity: 0;
+    transform: translateY(4px) scale(0.92);
+    pointer-events: none;
+    transition:
+      opacity var(--dur-fast) var(--ease-std),
+      transform var(--dur-fast) var(--ease-std);
   }
   /* Insignia del proveedor (T54): fuera del flujo para no alterar la columna
      de la portada; solo la pinta la cuadrícula de favoritos. */
@@ -117,13 +149,24 @@
       border-color: var(--brand-400);
       box-shadow: var(--sh-card-hover);
     }
+    .tarjeta:hover .portada img {
+      transform: scale(1.04);
+    }
+    .tarjeta:hover .play-hover {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    .tarjeta {
+    .tarjeta,
+    .portada img,
+    .play-hover {
       transition: none;
     }
     .tarjeta:hover,
-    .tarjeta:active {
+    .tarjeta:active,
+    .tarjeta:hover .portada img,
+    .tarjeta:hover .play-hover {
       transform: none;
     }
   }

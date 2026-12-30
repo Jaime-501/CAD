@@ -28,6 +28,7 @@
   import GridFavoritos from './GridFavoritos.svelte';
   import Btn from './Btn.svelte';
   import EstadoVista from './EstadoVista.svelte';
+  import Icono from './Icono.svelte';
   import { favoritos, cargarFavoritos } from './favoritos';
   import { cargarProveedor, cargarTodo, home, PROVEEDORES_HOME } from './home';
   import { isNarrow, pestanaHome } from './ui';
@@ -110,7 +111,7 @@
         on:click={() => seleccionar('favoritos')}
         on:keydown={(e) => alTeclar(e, 'favoritos')}
       >
-        <span aria-hidden="true">★</span> Favoritos ({$favoritos.length})
+        <span class="estrella-tab" aria-hidden="true">★</span> Favoritos ({$favoritos.length})
       </button>
     </div>
   {/if}
@@ -131,7 +132,8 @@
         on:click={() => cargarTodo(true)}
         disabled={cargando}
       >
-        Actualizar
+        <Icono nombre="refrescar" tam={16} />
+        <span>Actualizar</span>
       </button>
     </div>
 
@@ -231,6 +233,9 @@
     outline: 2px solid var(--brand-400);
     outline-offset: -2px;
   }
+  .estrella-tab {
+    color: var(--fav);
+  }
   .cabecera {
     display: flex;
     align-items: center;
@@ -243,23 +248,33 @@
     text-align: left;
   }
   .actualizar {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-2);
     padding: var(--sp-2) var(--sp-4);
     border-radius: var(--r-md);
-    border: none;
-    background: var(--brand-500);
-    color: var(--on-brand);
-    font-weight: bold;
+    border: var(--border-width, 1px) solid var(--border);
+    background: var(--surface-chip);
+    color: var(--text-1);
+    font-weight: var(--fw-semibold);
     font-family: inherit;
     cursor: pointer;
+    transition:
+      background var(--dur-fast) var(--ease-std),
+      border-color var(--dur-fast) var(--ease-std);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .actualizar:hover:not(:disabled) {
+      background: var(--surface-chip-hover);
+    }
   }
   .actualizar:disabled {
-    background: var(--bg-2);
-    color: var(--text-3);
+    opacity: 0.5;
     cursor: not-allowed;
   }
   .actualizar:focus-visible {
-    outline: 2px solid var(--brand-400);
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: var(--ring);
   }
   .error-proveedor {
     margin: 0 0 var(--sp-7);
@@ -342,6 +357,9 @@
   @media (prefers-reduced-motion: reduce) {
     .esqueleto {
       animation: none;
+    }
+    .actualizar {
+      transition: none;
     }
   }
   @keyframes brillar {

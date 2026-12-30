@@ -16,6 +16,7 @@
   import TarjetaAnime from './TarjetaAnime.svelte';
   import { cargarFavoritos, favoritos, favoritosEstado } from './favoritos';
   import { NOMBRE_PROVEEDOR } from './historial';
+  import { pestanaHome } from './ui';
 
   export let onAbrir: (a: models.Anime) => void;
 
@@ -39,7 +40,11 @@
     variante="vacio"
     titulo="Aún no tienes favoritos"
     texto="Marca la ★ en el detalle de un anime."
-  />
+  >
+    <Btn variante="secundario" onClick={() => pestanaHome.set('descubrir')}>
+      Explorar novedades
+    </Btn>
+  </EstadoVista>
 {:else if $favoritosEstado === 'ready'}
   <div class="cuadricula">
     {#each $favoritos as fav (fav.provider + ':' + fav.anime_id)}
