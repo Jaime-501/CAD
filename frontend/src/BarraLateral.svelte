@@ -313,8 +313,8 @@
 <style>
   .barra {
     position: sticky;
-    top: 0;
-    height: 100vh;
+    top: var(--titlebar-offset, 0px);
+    height: calc(100vh - var(--titlebar-offset, 0px));
     align-self: start;
     box-sizing: border-box;
     display: flex;
@@ -322,7 +322,7 @@
     width: 300px;
     /* T73b: fondo OPACO del cajón (evita que el contenido y el pie se
        transparenten). Opaque también en escritorio. */
-    background: var(--bg-1);
+    background: var(--surface-sidebar, var(--bg-1));
     color: var(--text-1);
     border-right: 1px solid var(--border);
     text-align: left;
@@ -499,10 +499,10 @@
   .barra.cajon {
     position: fixed;
     left: 0;
-    top: 0;
+    top: var(--titlebar-offset, 0px);
     bottom: 0;
     width: min(320px, 85vw);
-    height: 100dvh;
+    height: calc(100dvh - var(--titlebar-offset, 0px));
     z-index: 50;
     border-right: none;
     /* T73b: solo en el cajón, se separa del velo con la sombra de panel. */
@@ -521,7 +521,10 @@
   }
   .fondo-cajon {
     position: fixed;
-    inset: 0;
+    left: 0;
+    right: 0;
+    top: var(--titlebar-offset, 0px);
+    bottom: 0;
     z-index: 40;
     padding: 0;
     border: none;

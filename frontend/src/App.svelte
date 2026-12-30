@@ -3,17 +3,20 @@
   import { get } from 'svelte/store';
   import BarraInferior from './BarraInferior.svelte';
   import BarraLateral from './BarraLateral.svelte';
+  import BarraTitulo from './BarraTitulo.svelte';
   import { cargarFavoritos, favoritosEstado } from './favoritos';
-  import { cargarHistorial } from './historial';
+  import { cargarHistorial, NOMBRE_PROVEEDOR } from './historial';
   import { retomar } from './retomar';
   import { disposeEvents, initEvents, search, searchState } from './stores';
   import Toast from './Toast.svelte';
   import { drawerOpen, isNarrow, limpiarBusqueda, pestanaHome } from './ui';
+  import { tituloContextoVentana } from './ventana_nativa';
   import {
     claveScroll,
     guardarScroll,
     navegarA,
     recuperarScroll,
+    seleccion,
     vista,
     type VistaNombre,
   } from './views';
@@ -25,16 +28,23 @@
     'Sin conexión con Go. Abre la app en http://localhost:34115 — el puerto 5173 (Vite) no tiene el puente de Wails.';
 
   let puente = true;
+  let enPantallaCompleta = false;
   let vistaPrevia: VistaNombre = 'busqueda';
   /** Para refrescar el historial al salir del reproductor (T49). */
   let vistaPreviaHistorial: VistaNombre = 'busqueda';
   /** Referencia a la barra inferior (T73) para devolverle el foco. */
   let barraInferior: { enfocarHistorial: () => void } | null = null;
 
+  function sincronizarPantallaCompleta(): void {
+    enPantallaCompleta = typeof document !== 'undefined' && Boolean(document.fullscreenElement);
+  }
+
   onMount(() => {
     // window.go solo lo inyecta el dev server de Wails (:34115),
     // no el servidor de Vite (:5173)
     puente = typeof window !== 'undefined' && Boolean((window as any).go);
+    sincronizarPantallaCompleta();
+    document.addEventListener('fullscreenchange', sincronizarPantallaCompleta);
     initEvents();
     void cargarHistorial();
     void cargarFavoritosAlArranque();
@@ -56,6 +66,9 @@
   }
 
   onDestroy(() => {
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('fullscreenchange', sincronizarPantallaCompleta);
+    }
     disposeEvents();
   });
 
@@ -86,6 +99,10 @@
   }
 
   // --- Barra inferior (T73) -------------------------------------------------
+
+  /** T107: barra de título visible solo con puente Wails y fuera de fullscreen. */
+  $: barraTituloVisible = puente && !enPantallaCompleta;
+  $: contextoVentana = tituloContextoVentana($vista, $seleccion, NOMBRE_PROVEEDOR);
 
   /** La barra inferior solo existe en modo estrecho y fuera del reproductor. */
   $: barraVisible = $isNarrow && $vista !== 'reproductor';
@@ -161,7 +178,12 @@
 <div
   class="raiz"
   style:--bar-offset={barraVisible ? 'calc(var(--bar-h) + var(--sab))' : '0px'}
+  style:--titlebar-offset={barraTituloVisible ? 'var(--titlebar-h)' : '0px'}
 >
+  {#if barraTituloVisible}
+    <BarraTitulo contexto={contextoVentana} />
+  {/if}
+
   <div class="app-shell" class:sin-barra={$vista === 'reproductor' || $isNarrow}>
     {#if $vista !== 'reproductor'}
       <BarraLateral onOpen={retomar} onCerrarCajon={enfocarHistorialBarra} />
@@ -218,7 +240,7 @@
   .app-shell {
     display: grid;
     grid-template-columns: auto 1fr;
-    min-height: 100vh;
+    min-height: calc(100vh - var(--titlebar-offset, 0px));
   }
   .app-shell.sin-barra {
     grid-template-columns: 1fr;

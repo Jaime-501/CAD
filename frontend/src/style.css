@@ -104,6 +104,12 @@
     --z-bar: 30;
     --z-drawer: 40;
     --z-toast: 50;
+    --z-titlebar: 60;
+
+    /* T107: barra de título personalizada (ventana Frameless) */
+    --titlebar-h: 36px;
+    --surface-titlebar: rgba(9, 13, 22, 0.88);
+    --surface-sidebar: var(--bg-1);
 }
 
 /* T71: tipografía, escala y safe-area. Las familias resuelven a las fuentes
@@ -250,7 +256,8 @@ input {
 }
 
 #app {
-    height: 100vh;
+    min-height: 100vh;
+    height: auto;
     text-align: center;
 }
 

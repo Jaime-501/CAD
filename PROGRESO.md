@@ -93,6 +93,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T104 | Integración en `internal/app/nucleo.go`: conexión única, caché L1+L2 y cierre WAL en `Cerrar` 🔒 | T102, T103 |
 | [x] | T105 | Verificación integral, build Windows `.exe` sin CGO y cierre v1.6.0 (regla T90) | T99–T104 |
 | [x] | T106 | Ventana `Frameless` en Windows (`main.go`), envoltorios en `api.ts` y lógica pura `ventana_nativa.ts` | — |
+| [x] | T107 | Componente `BarraTitulo.svelte` (`--wails-draggable`, pin *Siempre encima*, controles y ajuste sticky) | T106 |
 
 ## Notas v1.7 (T106–T117)
 
@@ -114,6 +115,25 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `main.go`, `frontend/src/api.ts`, `frontend/src/ventana_nativa.ts` (nuevo), `frontend/src/ventana_nativa.test.ts` (nuevo), `PROGRESO.md`.
 - **Desviaciones:** ninguna.
 - **Pendientes:** lista la base para **T107** (`BarraTitulo.svelte` y ajuste de altura sticky).
+
+### T107 — Componente `BarraTitulo.svelte` y ajuste sticky
+- **Resultado:**
+  - `src/etiquetas.test.ts`: `OK (32 comprobaciones)`
+  - `src/pantallacompleta.test.ts`: `OK (50 comprobaciones)`
+  - `src/ventana.test.ts`: `OK (48 comprobaciones)`
+  - `src/ventana_nativa.test.ts`: `OK (37 comprobaciones)`
+  - `src/views.test.ts`: `OK (13 comprobaciones)`
+  - `npm run check`: `svelte-check found 0 errors and 0 warnings`
+  - `npm run build`: compilado en `4.06s` (`frontend/dist/` generado)
+  - `grep -rn 'wailsjs' frontend/src`: solo `frontend/src/api.ts`
+  - `gofmt -l .`: sin salida
+  - `go vet ./...` y `go vet -tags integration ./...`: sin errores
+  - `go build ./...`: sin errores
+  - `go test -race -count=1 ./...`: 12/12 paquetes con tests en verde (`internal/app` 4.120s, `cache` 1.075s, `db` 5.746s, `httpx` 1.074s, `logx` 1.027s, `models` 1.027s, `scraper` 1.016s, `scraper/animeav1` 6.147s, `scraper/embeds` 1.572s, `scraper/jkanime` 8.063s, `scraper/jkanime/extractors` 1.841s, `stream` 1.342s).
+  - Scroll de documento (`window.scrollY`): preservado (`#app` con `min-height: 100vh; height: auto`, sin `overflow` en `.area-principal` y `BarraTitulo` con `position: sticky; top: 0` bajo `.raiz { display: contents }`).
+- **Archivos tocados:** `frontend/src/BarraTitulo.svelte` (nuevo), `frontend/src/Icono.svelte`, `frontend/src/style.css`, `frontend/src/App.svelte`, `frontend/src/BarraLateral.svelte`, `PROGRESO.md`.
+- **Desviaciones:** ninguna.
+- **Pendientes:** lista la integración de temas (**T108**) y el slot `acciones-extra` de `BarraTitulo.svelte` para `SelectorTema` (**T109**).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 
