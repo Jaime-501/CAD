@@ -31,8 +31,16 @@ import {
 import {
   EventsOff,
   EventsOn,
+  Quit,
   WindowFullscreen,
   WindowIsFullscreen,
+  WindowIsMaximised,
+  WindowMinimise,
+  WindowSetAlwaysOnTop,
+  WindowSetBackgroundColour,
+  WindowSetDarkTheme,
+  WindowSetLightTheme,
+  WindowToggleMaximise,
   WindowUnfullscreen,
 } from '../wailsjs/runtime/runtime.js';
 import type { main, models } from '../wailsjs/go/models';
@@ -211,6 +219,70 @@ export async function esVentanaPantallaCompleta(): Promise<boolean> {
     return await WindowIsFullscreen();
   } catch {
     return false;
+  }
+}
+
+/** Minimiza la ventana nativa (T106). Nunca lanza fuera de Wails. */
+export function ventanaMinimizar(): void {
+  try {
+    WindowMinimise();
+  } catch (e) {
+    console.warn('[api] minimizar ventana no disponible:', String(e));
+  }
+}
+
+/** Alterna entre maximizar y restaurar la ventana nativa (T106). Nunca lanza fuera de Wails. */
+export function ventanaAlternarMaximizar(): void {
+  try {
+    WindowToggleMaximise();
+  } catch (e) {
+    console.warn('[api] alternar maximizar no disponible:', String(e));
+  }
+}
+
+/** ¿Está la ventana nativa maximizada? Devuelve `false` ante fallo (nunca rechaza). */
+export async function esVentanaMaximizada(): Promise<boolean> {
+  try {
+    return await WindowIsMaximised();
+  } catch {
+    return false;
+  }
+}
+
+/** Fija o desactiva el modo "siempre encima" de la ventana nativa (T106). Nunca lanza. */
+export function ventanaSiempreEncima(activar: boolean): void {
+  try {
+    WindowSetAlwaysOnTop(activar);
+  } catch (e) {
+    console.warn('[api] siempre encima no disponible:', String(e));
+  }
+}
+
+/** Cierra la aplicación nativa (T106). Nunca lanza fuera de Wails. */
+export function ventanaCerrar(): void {
+  try {
+    Quit();
+  } catch (e) {
+    console.warn('[api] cerrar ventana no disponible:', String(e));
+  }
+}
+
+/** Ajusta el tema claro/oscuro de las decoraciones nativas de Windows (T106). Nunca lanza. */
+export function ventanaTemaNativo(claro: boolean): void {
+  try {
+    if (claro) WindowSetLightTheme();
+    else WindowSetDarkTheme();
+  } catch (e) {
+    console.warn('[api] tema nativo no disponible:', String(e));
+  }
+}
+
+/** Cambia el color RGB de fondo de la ventana nativa con alfa opaco (T106). Nunca lanza. */
+export function ventanaColorFondo(r: number, g: number, b: number): void {
+  try {
+    WindowSetBackgroundColour(r, g, b, 255);
+  } catch (e) {
+    console.warn('[api] color de fondo nativo no disponible:', String(e));
   }
 }
 

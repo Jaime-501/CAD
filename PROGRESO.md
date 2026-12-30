@@ -92,6 +92,28 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T103 | Caché persistente L2 en SQLite (`repository_cache.go`: Home y Detalle completo) 🔒 | T101 |
 | [x] | T104 | Integración en `internal/app/nucleo.go`: conexión única, caché L1+L2 y cierre WAL en `Cerrar` 🔒 | T102, T103 |
 | [x] | T105 | Verificación integral, build Windows `.exe` sin CGO y cierre v1.6.0 (regla T90) | T99–T104 |
+| [x] | T106 | Ventana `Frameless` en Windows (`main.go`), envoltorios en `api.ts` y lógica pura `ventana_nativa.ts` | — |
+
+## Notas v1.7 (T106–T117)
+
+### T106 — Ventana `Frameless`, envoltorios en `api.ts` y `ventana_nativa.ts`
+- **Resultado:**
+  - `src/ventana_nativa.test.ts`: `OK (37 comprobaciones)`
+  - `src/pantallacompleta.test.ts`: `OK (50 comprobaciones)`
+  - `src/ventana.test.ts`: `OK (48 comprobaciones)`
+  - `src/etiquetas.test.ts`: `OK (32 comprobaciones)`
+  - `src/views.test.ts`: `OK (13 comprobaciones)`
+  - `npm run check`: `svelte-check found 0 errors and 0 warnings`
+  - `npm run build`: compilado en `4.80s` (`frontend/dist/` generado)
+  - `grep -rn 'wailsjs' frontend/src`: solo `frontend/src/api.ts`
+  - `grep -n 'import' frontend/src/ventana_nativa.ts`: sin coincidencias
+  - `gofmt -l .`: sin salida
+  - `go vet ./...` y `go vet -tags integration ./...`: sin errores
+  - `go build ./...`: sin errores
+  - `go test -race -count=1 ./...`: 12/12 paquetes con tests en verde (`internal/app` 4.149s, `cache` 1.076s, `db` 4.935s, `httpx` 1.056s, `logx` 1.028s, `models` 1.030s, `scraper` 1.019s, `scraper/animeav1` 6.536s, `scraper/embeds` 1.423s, `scraper/jkanime` 8.419s, `scraper/jkanime/extractors` 1.682s, `stream` 1.356s; incluye `portabilidad_test.go`).
+- **Archivos tocados:** `main.go`, `frontend/src/api.ts`, `frontend/src/ventana_nativa.ts` (nuevo), `frontend/src/ventana_nativa.test.ts` (nuevo), `PROGRESO.md`.
+- **Desviaciones:** ninguna.
+- **Pendientes:** lista la base para **T107** (`BarraTitulo.svelte` y ajuste de altura sticky).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 
