@@ -29,7 +29,12 @@
   $: hueco = episodio.number > 0 ? String(episodio.number) : '—';
 </script>
 
-<button type="button" class="tarjeta" on:click={() => abrir(episodio)}>
+<button
+  type="button"
+  class="tarjeta"
+  class:en-progreso={enProgreso}
+  on:click={() => abrir(episodio)}
+>
   <div class="miniatura">
     {#if episodio.thumbnail !== '' && !falloMiniatura}
       <img
@@ -42,6 +47,11 @@
     {:else}
       <div class="sin-miniatura">{hueco}</div>
     {/if}
+    <div class="play-overlay" aria-hidden="true">
+      <span class="play-circulo">
+        <Icono nombre="play" tam={16} />
+      </span>
+    </div>
     <span class="insignia">{insignia}</span>
     {#if enProgreso}
       <div
@@ -92,6 +102,9 @@
     display: flex;
     flex-direction: column;
   }
+  .tarjeta.en-progreso {
+    border-color: var(--border-accent);
+  }
   .miniatura {
     position: relative;
     flex: 0 1 auto;
@@ -105,6 +118,29 @@
     height: 100%;
     object-fit: cover;
     display: block;
+    transition: transform var(--dur) var(--ease-std);
+  }
+  .play-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(9, 13, 22, 0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-fast) var(--ease-std);
+  }
+  .play-circulo {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-full);
+    background: var(--grad-brand);
+    color: var(--on-brand);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--sh-btn);
   }
   .sin-miniatura {
     width: 100%;
@@ -115,13 +151,13 @@
     font-size: var(--fs-2xl);
     font-weight: var(--fw-bold);
     color: var(--text-3);
-    background: repeating-linear-gradient(
-      45deg,
-      var(--bg-2),
-      var(--bg-2) var(--sp-3),
-      var(--bg-1) var(--sp-3),
-      var(--bg-1) calc(2 * var(--sp-3))
-    );
+    background:
+      radial-gradient(
+        circle at 75% 25%,
+        color-mix(in srgb, var(--brand-500) 20%, transparent),
+        transparent 60%
+      ),
+      linear-gradient(135deg, var(--bg-1), var(--bg-2));
   }
   .insignia {
     position: absolute;
@@ -155,11 +191,14 @@
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
     justify-content: space-between;
+    gap: var(--sp-2);
     padding: var(--sp-1) var(--sp-3);
   }
   .titulo {
+    min-width: 0;
     font-size: var(--fs-sm);
     line-height: var(--lh-tight);
     white-space: nowrap;
@@ -167,7 +206,8 @@
     text-overflow: ellipsis;
   }
   .visto {
-    align-self: flex-start;
+    flex-shrink: 0;
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     gap: var(--sp-1);
@@ -181,6 +221,8 @@
     font-weight: var(--fw-semibold);
   }
   .porcentaje {
+    flex-shrink: 0;
+    white-space: nowrap;
     font-size: var(--fs-xs);
     line-height: var(--lh-tight);
     color: var(--text-3);
@@ -189,6 +231,12 @@
     .tarjeta:hover {
       transform: translateY(-3px);
       box-shadow: var(--sh-card-hover);
+    }
+    .tarjeta:hover .play-overlay {
+      opacity: 1;
+    }
+    .tarjeta:hover .miniatura img {
+      transform: scale(1.04);
     }
   }
   .tarjeta:active {
@@ -213,11 +261,14 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .tarjeta {
+    .tarjeta,
+    .miniatura img,
+    .play-overlay {
       transition: none;
     }
     .tarjeta:hover,
-    .tarjeta:active {
+    .tarjeta:active,
+    .tarjeta:hover .miniatura img {
       transform: none;
     }
     .franja span {

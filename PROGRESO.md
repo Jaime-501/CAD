@@ -99,6 +99,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T110 | Higiene semántica, Design System unificado (`<Icono>`, `--fav`, `--ring`) y Rail colapsado de `60 px` | T108 |
 | [x] | T111 | Buscador y Home Desktop Pro (campo unificado, `Ctrl+K`/`/`, píldora `▶` y CTAs en vacíos) | T109, T110 |
 | [x] | T112 | `VistaDetalle` Cinematográfica (Ficha Hero con backdrop AA, fix `"0 episodios"`, esqueleto y CTA desktop) | T110 |
+| [x] | T113 | Navegación rápida de episodios por rangos (`Chip.svelte` + `Ir a ep…`) y mejora visual de `TarjetaEpisodio` | T112 |
 
 ## Notas v1.7 (T106–T117)
 
@@ -240,6 +241,27 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `frontend/src/CabeceraVista.svelte`, `frontend/src/VistaDetalle.svelte`, `PROGRESO.md`.
 - **Desviaciones:** ninguna.
 - **Pendientes:** listo para **T113** (navegación rápida de episodios con rangos y mejora visual de `TarjetaEpisodio`).
+
+### T113 — Navegación rápida de episodios por rangos (`Chip.svelte` + `Ir a ep…`) y mejora visual de `TarjetaEpisodio`
+- **Resultado:**
+  - `src/etiquetas.test.ts`: `OK (32 comprobaciones)`
+  - `src/pantallacompleta.test.ts`: `OK (50 comprobaciones)`
+  - `src/temas.test.ts`: `OK (77 comprobaciones)`
+  - `src/ventana.test.ts`: `OK (75 comprobaciones)` (+27 comprobaciones nuevas de `calcularRangosEpisodios` y `buscarIndicePorNumeroEpisodio`)
+  - `src/ventana_nativa.test.ts`: `OK (37 comprobaciones)`
+  - `src/views.test.ts`: `OK (13 comprobaciones)`
+  - `npm run check`: `svelte-check found 0 errors and 0 warnings`
+  - `npm run build`: compilado en `6.49s` (`frontend/dist/` generado)
+  - `grep -rn 'wailsjs' frontend/src`: solo `frontend/src/api.ts`
+  - `grep -rn '<main\b' frontend/src`: solo `App.svelte:194` (sin `<main>` anidados; la coincidencia en `api.ts:87` es el tipo TS `main.DetalleResultado`)
+  - `gofmt -l .`: sin salida
+  - `go vet ./...` y `go vet -tags integration ./...`: sin errores
+  - `go build ./...`: sin errores
+  - `go test -race -count=1 ./...`: 12/12 paquetes con tests en verde (`internal/app` 3.522s, `cache` 1.077s, `db` 4.854s, `httpx` 1.095s, `logx` 1.028s, `models` 1.024s, `scraper` 1.015s, `scraper/animeav1` 5.780s, `scraper/embeds` 1.391s, `scraper/jkanime` 7.769s, `scraper/jkanime/extractors` 1.627s, `stream` 1.360s).
+  - Invariantes preservados: `medirSinopsis()` síncrona (T97b), restauración de scroll (T66/T67), mejoras de T112 (`.ficha-backdrop`/`.ficha-scrim`, `totalEpisodiosVisible`, `vistosCount`, `.acciones-ficha`, `.ficha-esqueleto`) y alturas intrínsecas exactas de `TarjetaEpisodio.svelte` (`170.39px` / `auto 170px` en `≥ 900 px`, `179px` / `auto 179px` en `600–899 px` y `146px` / `auto 146px` en `< 600 px`).
+- **Archivos tocados:** `frontend/src/ventana.ts`, `frontend/src/ventana.test.ts`, `frontend/src/VistaDetalle.svelte`, `frontend/src/TarjetaEpisodio.svelte`, `PROGRESO.md`.
+- **Desviaciones:** ninguna.
+- **Pendientes:** listo para **T114** (Reproductor Pro parte 1: filtro `SUB/DUB`, `dblclick` en `<video>` y overlay de carga).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 
