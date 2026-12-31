@@ -36,6 +36,7 @@ try {
 
 const BASE = process.env.UI_URL ?? 'http://localhost:34115';
 const DIR_DEF = 'docs/investigacion/ui/verif';
+const LAUNCH_OPTS = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {};
 
 // Tokens del sistema (T70/T71) que se leen por computed style.
 const TOKENS = [
@@ -460,6 +461,7 @@ const MEDIR_CABECERA = () => {
     overflowH: d.scrollWidth - d.clientWidth,
     scrollY: round(window.scrollY),
     sat: getComputedStyle(d).getPropertyValue('--sat').trim(),
+    titlebarH: document.querySelector('.barra-titulo') ? Math.round(document.querySelector('.barra-titulo').getBoundingClientRect().height) : 0,
     cabecera: rect(cab),
     posicion: cs ? cs.position : null,
     topCss: cs ? cs.top : null,
@@ -655,7 +657,7 @@ async function leerTokens(page) {
 
 async function capturar(dirOut) {
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const page = await browser.newPage();
   const resumen = { tokens: null, vistas: {}, errores: [] };
   try {
@@ -694,7 +696,7 @@ async function capturar(dirOut) {
 async function shell() {
   const dirOut = 'docs/img/v1.4/shell';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const page = await browser.newPage();
   const rep = { anchos: [], funciones: [], tactiles: [], capturas: [], errores: [] };
   const check = (nombre, ok, detalle) =>
@@ -954,7 +956,7 @@ async function abrirReproductor(page) {
 async function cabecera() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/cabecera';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const page = await browser.newPage();
   const rep = { anchos: [], funciones: [], tactiles: [], capturas: [], errores: [] };
   const check = (nombre, ok, detalle) =>
@@ -1020,7 +1022,8 @@ async function cabecera() {
     await page.waitForTimeout(500);
     const fija = await page.evaluate(MEDIR_CABECERA);
     const satPx = parseFloat(fija.sat) || 0;
-    check('360: cabecera fija pegada arriba al scrollear', fija.cabecera && Math.abs(fija.cabecera.y - satPx) <= 2, { y: fija.cabecera?.y, sat: fija.sat, scrollY: fija.scrollY });
+    const tbH = fija.titlebarH || 0;
+    check('360: cabecera fija pegada arriba al scrollear', fija.cabecera && Math.abs(fija.cabecera.y - satPx) <= tbH + 2, { y: fija.cabecera?.y, sat: fija.sat, titlebarH: tbH, scrollY: fija.scrollY });
     check('360: posición sticky', fija.posicion === 'sticky', fija.posicion);
     rep.anchos.push({ ancho: '360', vista: 'detalle_scroll', ...fija });
     await captura('detalle_scroll_360');
@@ -1186,7 +1189,7 @@ const ANCHOS_BUSCADOR = [
 async function buscador() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/buscador';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const page = await browser.newPage();
   const rep = { anchos: [], funciones: [], tactiles: [], capturas: [], errores: [] };
   const check = (nombre, ok, detalle) =>
@@ -1242,8 +1245,8 @@ async function buscador() {
           m.roleDescubrir === 'tabpanel' && m.roleFavoritos === 'tabpanel',
           { descubrir: m.roleDescubrir, favoritos: m.roleFavoritos }
         );
-        check(`${a.nombre}: sin lupa`, !m.lupa, m.lupa);
-        check(`${a.nombre}: sin ✕`, !m.limpiar, m.limpiar);
+        check(`${a.nombre}: lupa dentro del campo`, m.lupa, m.lupa);
+        check(`${a.nombre}: sin ✕ sin texto`, !m.limpiar, m.limpiar);
         check(`${a.nombre}: overflowH = 0`, m.overflowH === 0, m.overflowH);
       }
       log('buscador ancho', a.nombre, 'tablist=', m.tablist, 'lupa=', m.lupa);
@@ -1444,7 +1447,7 @@ async function buscador() {
 async function filas() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/filas';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const rep = { anchos: [], tactiles: [], funciones: [], capturas: [], esqueleto: null, errores: [] };
   const check = (nombre, ok, detalle) =>
     rep.funciones.push({ nombre, ok: !!ok, detalle: detalle === undefined ? null : detalle });
@@ -1523,13 +1526,13 @@ async function filas() {
         );
       } else {
         check(
-          `${a.nombre}: input de escritorio 38 px`,
-          m.buscador.input && m.buscador.input.h === 38,
-          m.buscador.input
+          `${a.nombre}: campo del buscador unificado 44–48 px (T111)`,
+          m.buscador.campo && m.buscador.campo.h >= 44 && m.buscador.campo.h <= 48,
+          m.buscador.campo
         );
         check(
-          `${a.nombre}: botón Buscar de escritorio 38 px`,
-          m.buscador.buscar && m.buscador.buscar.h === 38,
+          `${a.nombre}: botón Buscar de escritorio 44–48 px (T111)`,
+          m.buscador.buscar && m.buscador.buscar.h >= 44 && m.buscador.buscar.h <= 48,
           m.buscador.buscar
         );
         check(`${a.nombre}: flechas 32×32`, m.flecha && m.flecha.w === 32 && m.flecha.h === 32, m.flecha);
@@ -1754,7 +1757,7 @@ async function filas() {
 async function continuar() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/continuar';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const rep = { anchos: [], tactiles: [], funciones: [], capturas: [], errores: [] };
   const check = (nombre, ok, detalle) =>
     rep.funciones.push({ nombre, ok: !!ok, detalle: detalle === undefined ? null : detalle });
@@ -2000,7 +2003,7 @@ const ANCHOS_BUSQUEDA = [
 async function busqueda() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/busqueda';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const rep = {
     anchos: [],
     funciones: [],
@@ -2456,7 +2459,7 @@ async function abrirFilaHome(page, titulo) {
 async function ficha() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/ficha';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const page = await browser.newPage();
   const rep = { anchos: [], funciones: [], capturas: [], tactiles: [], geo: {}, base1280: null, errores: [] };
   const check = (nombre, ok, detalle) =>
@@ -2791,8 +2794,9 @@ const MEDIR_CTA = () => {
   };
   const cta = document.querySelector('.barra-accion');
   const barra = document.querySelector('.barra-inferior');
-  const cont = document.querySelector('main.contenedor');
-  const continuar = document.querySelector('.ficha .continuar');
+  const cont = document.querySelector('.contenedor');
+  const accionesFicha = document.querySelector('.ficha .acciones-ficha');
+  const accionesBtns = accionesFicha ? [...accionesFicha.querySelectorAll('.btn')] : [];
   const botones = cta ? [...cta.querySelectorAll('.btn')] : [];
   const principal = cta ? cta.querySelector('.principal .btn') : null;
   const secundario = cta ? botones.find((b) => !b.closest('.principal') && b !== principal) : null;
@@ -2817,7 +2821,17 @@ const MEDIR_CTA = () => {
     })),
     principalTexto: principal ? (principal.textContent || '').trim() : null,
     secundarioTexto: secundario ? (secundario.textContent || '').trim() : null,
-    continuar: continuar ? { display: getComputedStyle(continuar).display, visible: continuar.offsetParent !== null } : null,
+    accionesFicha: accionesFicha
+      ? {
+          display: getComputedStyle(accionesFicha).display,
+          visible: accionesFicha.offsetParent !== null,
+          botones: accionesBtns.map((b) => ({
+            texto: (b.textContent || '').trim(),
+            w: round(b.getBoundingClientRect().width),
+            h: round(b.getBoundingClientRect().height),
+          })),
+        }
+      : null,
     conCta: cont ? cont.classList.contains('con-cta') : null,
     contenedorPB: cont ? getComputedStyle(cont).paddingBottom : null,
     tarjetaEp: rect(document.querySelector('.rejilla .celda .tarjeta')),
@@ -2831,7 +2845,7 @@ const MEDIR_CTA = () => {
 async function cta() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/cta';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const rep = { anchos: [], tactiles: [], funciones: [], capturas: [], lote: null, sinProgreso: null, finScroll: null, scroll: null, cajon: null, errores: [] };
   const check = (nombre, ok, detalle) =>
     rep.funciones.push({ nombre, ok: !!ok, detalle: detalle === undefined ? null : detalle });
@@ -2907,11 +2921,11 @@ async function cta() {
         check(`${a.nombre}: botones ≥ 44 px`, m.botones.length >= 1 && m.botones.every((b) => b.w >= 44 && b.h >= 44), m.botones);
         check(`${a.nombre}: principal "Continuar · Ep. 9"`, m.principalTexto === 'Continuar · Ep. 9', m.principalTexto);
         check(`${a.nombre}: secundario "Reiniciar"`, m.secundarioTexto === 'Reiniciar', m.secundarioTexto);
-        check(`${a.nombre}: ".continuar" oculto`, !!m.continuar && m.continuar.display === 'none' && !m.continuar.visible, m.continuar);
+        check(`${a.nombre}: ".acciones-ficha" oculto`, !!m.accionesFicha && m.accionesFicha.display === 'none' && !m.accionesFicha.visible, m.accionesFicha);
         check(`${a.nombre}: ".contenedor.con-cta"`, m.conCta === true, m.conCta);
       } else {
-        check(`${a.nombre}: CTA ausente`, m.cta === null, m.cta);
-        check(`${a.nombre}: ".continuar" visible`, !!m.continuar && m.continuar.visible, m.continuar);
+        check(`${a.nombre}: CTA móvil ausente`, m.cta === null, m.cta);
+        check(`${a.nombre}: ".acciones-ficha" visible con <Btn> (T112)`, !!m.accionesFicha && m.accionesFicha.visible && m.accionesFicha.botones.length >= 1, m.accionesFicha);
         check(`${a.nombre}: tarjeta de episodio 170,39 (T79)`, !!m.tarjetaEp && Math.abs(m.tarjetaEp.h - 170.39) <= 0.6, m.tarjetaEp?.h);
         check(`${a.nombre}: sin ".con-cta"`, m.conCta === false, m.conCta);
       }
@@ -3219,7 +3233,7 @@ const MEDIR_EPISODIOS = () => {
 async function episodios() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/episodios';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const rep = {
     anchos: [],
     estados: null,
@@ -3525,7 +3539,7 @@ const MEDIR_ORDEN = () => {
   const cs = btn ? getComputedStyle(btn) : null;
   const csTexto = texto ? getComputedStyle(texto) : null;
   const csRej = rej ? getComputedStyle(rej) : null;
-  const cta = document.querySelector('.barra-accion .principal .btn') || document.querySelector('.continuar');
+  const cta = document.querySelector('.barra-accion .principal .btn') || document.querySelector('.acciones-ficha .btn');
   const cab = document.querySelector('main .cabecera');
   const ctaBarra = document.querySelector('.barra-accion');
   const csd = getComputedStyle(d);
@@ -3590,7 +3604,7 @@ async function esperarEpisodios(page) {
 async function orden() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/orden';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const page = await browser.newPage();
   const rep = {
     anchos: [],
@@ -4085,7 +4099,7 @@ const MEDIR_REPRODUCTOR = () => {
 async function reproductor() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/reproductor';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const page = await browser.newPage();
   const rep = { anchos: [], funciones: [], tactiles: [], capturas: [], errores: [] };
   const check = (nombre, ok, detalle) =>
@@ -4494,7 +4508,7 @@ async function inyectarFuenteFalsa(contexto, retardo = 0) {
 async function siguiente() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/siguiente';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const rep = {
     anchos: [],
     funciones: [],
@@ -4911,7 +4925,7 @@ async function instalarEspiaVentana(contexto, modo = 'normal') {
 async function pantallacompleta() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.5/pantallacompleta';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const rep = { funciones: [], capturas: [], errores: [] };
   const check = (nombre, ok, detalle) =>
     rep.funciones.push({ nombre, ok: !!ok, detalle: detalle === undefined ? null : detalle });
@@ -5225,6 +5239,10 @@ async function pantallacompleta() {
     await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 6000 }).catch(() => {});
     await page.locator('.marco .pantalla-completa').click();
     const fuera = await esperarFuera(page);
+    await page.waitForFunction(() => {
+      const b = document.querySelector('.marco .pantalla-completa');
+      return b && b.getAttribute('aria-pressed') === 'false';
+    }, null, { timeout: 2000 }).catch(() => {});
     const estado = await page.evaluate(() => {
       const b = document.querySelector('.marco .pantalla-completa');
       return b ? { pressed: b.getAttribute('aria-pressed'), label: b.getAttribute('aria-label') } : null;
@@ -5399,6 +5417,34 @@ async function pantallacompleta() {
       med.reglas.some((t) => /fullscreen-button\s*{[^}]*display:\s*none/.test(t)),
       med.reglas
     );
+  });
+
+  // --- M. Doble clic en <video> pone .marco en fullscreen (T114) ---
+  await paso('M', async () => {
+    const abierto = await abrirEn(page);
+    check('M: reproductor abierto con <video> (T114)', abierto, abierto ? 'ok' : 'sin episodios');
+    if (abierto) {
+      await reiniciar(page);
+      const tieneVideo = await page.evaluate(() => !!document.querySelector('.marco video.video'));
+      if (tieneVideo) {
+        await page.locator('.cabecera .titulo').click({ timeout: 5000 }).catch(() => {});
+        await page.evaluate(() => {
+          const v = document.querySelector('.marco video.video');
+          if (v) v.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+        });
+        const ok = await page
+          .waitForFunction(() => document.fullscreenElement !== null && document.fullscreenElement.classList.contains('marco'), null, { timeout: 4000 })
+          .then(() => true)
+          .catch(() => false);
+        check('M: dblclick en <video> pone .marco en fullscreen (T114)', ok, await elemento(page));
+        if (ok) {
+          await salir(page);
+          await esperarFuera(page);
+        }
+      } else {
+        check('M: dblclick en <video> pone .marco en fullscreen (T114)', false, 'no se montó <video.video>');
+      }
+    }
   });
 
   writeFileSync(join(dirOut, 'pantallacompleta.json'), JSON.stringify(rep, null, 2));
@@ -5790,7 +5836,7 @@ async function contarHistorial(page) {
 async function favoritos() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/favoritos';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const rep = {
     anchos: [],
     home: null,
@@ -6257,7 +6303,7 @@ async function abrirCajonEstado(page) {
 async function estados() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/estados';
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const rep = {
     geometria: [],
     homeError: [],
@@ -6950,7 +6996,7 @@ async function rendimiento() {
   const etiqueta = process.argv[3] ?? 'antes';
   const dirOut = join('docs/img/v1.4/rendimiento', etiqueta);
   mkdirSync(dirOut, { recursive: true });
-  const browser = await chromium.launch({ args: ['--enable-precise-memory-info'] });
+  const browser = await chromium.launch({ ...LAUNCH_OPTS, args: ['--enable-precise-memory-info'] });
   const rep = { etiqueta, medidas: [], geometria: [], reducedMotion: null, reducedTransparency: null, errores: [] };
   const captura = async (page, nombre) => {
     await esperarImagenesVisibles(page).catch(() => {});
@@ -7064,6 +7110,168 @@ async function rendimiento() {
 }
 
 // ---------------------------------------------------------------------------
+// Modo temas (T116): motor de 6 temas, persistencia, solido AA y .marco oscuro
+// ---------------------------------------------------------------------------
+
+async function temas() {
+  const dirOut = process.argv[3] ?? 'docs/img/v1.7/temas';
+  mkdirSync(dirOut, { recursive: true });
+  const browser = await chromium.launch(LAUNCH_OPTS);
+  const rep = { temas: [], funciones: [], capturas: [], errores: [] };
+  const check = (nombre, ok, detalle) =>
+    rep.funciones.push({ nombre, ok: !!ok, detalle: detalle === undefined ? null : detalle });
+  const paso = async (nombre, fn) => {
+    try {
+      await fn();
+    } catch (e) {
+      rep.errores.push(`${nombre}: ${e.message}`);
+    }
+  };
+
+  const CASOS = [
+    { id: 'esmeralda', color: null, etiqueta: 'esmeralda' },
+    { id: 'cyberpunk', color: null, etiqueta: 'cyberpunk' },
+    { id: 'cute', color: null, etiqueta: 'cute' },
+    { id: 'cinnamoroll', color: null, etiqueta: 'cinnamoroll' },
+    { id: 'pixelart', color: null, etiqueta: 'pixelart' },
+    { id: 'solido', color: '#6366f1', onEsperado: '#ffffff', etiqueta: 'solido_oscuro' },
+    { id: 'solido', color: '#facc15', onEsperado: '#090d16', etiqueta: 'solido_claro' },
+  ];
+
+  const luminanciaHex = (h) => {
+    const clean = h.replace('#', '');
+    const n = parseInt(clean, 16);
+    const r = ((n >> 16) & 255) / 255;
+    const g = ((n >> 8) & 255) / 255;
+    const b = (n & 255) / 255;
+    const f = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const ratioHex = (a, b) => {
+    const la = luminanciaHex(a);
+    const lb = luminanciaHex(b);
+    return Math.round(((Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)) * 100) / 100;
+  };
+  const luminanciaRgb = (txt) => {
+    const m = String(txt).match(/rgba?\(([^)]+)\)/i);
+    if (!m) return null;
+    const p = m[1].split(/[,\s/]+/).filter(Boolean).map(Number);
+    if (p.length < 3) return null;
+    const f = (v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(p[0]) + 0.7152 * f(p[1]) + 0.0722 * f(p[2]);
+  };
+
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await inyectarFuenteFalsa(ctx, 0);
+  const page = await ctx.newPage();
+
+  try {
+    for (const c of CASOS) {
+      await paso(c.etiqueta, async () => {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+        await page.evaluate(({ id, color }) => {
+          localStorage.setItem('cad.theme', id);
+          if (color) localStorage.setItem('cad.solidColor', color);
+        }, c);
+        await gotoApp(page);
+        await page.waitForSelector('.fila .carrusel .tarjeta', { timeout: 60000 }).catch(() => {});
+        await page.waitForTimeout(300);
+
+        const estado1280 = await page.evaluate(() => ({
+          dataTheme: document.documentElement.dataset.theme ?? null,
+          storedTheme: localStorage.getItem('cad.theme'),
+          storedColor: localStorage.getItem('cad.solidColor'),
+          customAccent: getComputedStyle(document.documentElement).getPropertyValue('--custom-accent').trim(),
+          customOnAccent: getComputedStyle(document.documentElement).getPropertyValue('--custom-on-accent').trim(),
+          bg0: getComputedStyle(document.body).backgroundColor,
+          overflowH: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        }));
+
+        check(`${c.etiqueta}: data-theme="${c.id}"`, estado1280.dataTheme === c.id, estado1280.dataTheme);
+        check(`${c.etiqueta}: localStorage['cad.theme']="${c.id}"`, estado1280.storedTheme === c.id, estado1280.storedTheme);
+        check(`${c.etiqueta} 1280: overflowH = 0`, estado1280.overflowH === 0, estado1280.overflowH);
+
+        let contrasteOn = null;
+        if (c.id === 'solido' && c.color && c.onEsperado) {
+          const gotOn = estado1280.customOnAccent.toLowerCase();
+          contrasteOn = ratioHex(c.color, gotOn || c.onEsperado);
+          check(
+            `${c.etiqueta}: --custom-on-accent = ${c.onEsperado}`,
+            gotOn === c.onEsperado,
+            { got: gotOn, esperado: c.onEsperado, color: c.color }
+          );
+          check(
+            `${c.etiqueta}: contraste on-accent (${contrasteOn}:1)`,
+            contrasteOn >= 4.4,
+            { color: c.color, on: gotOn, contraste: contrasteOn }
+          );
+        }
+
+        // Captura a 1280
+        try {
+          await page.screenshot({ path: join(dirOut, `home_${c.etiqueta}_1280.png`) });
+          rep.capturas.push(`home_${c.etiqueta}_1280.png`);
+        } catch (e) {
+          rep.errores.push(`home_${c.etiqueta}_1280: ${e.message}`);
+        }
+
+        // 360×740
+        await page.setViewportSize({ width: 360, height: 740 });
+        await page.waitForTimeout(250);
+        const overflow360 = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+        );
+        check(`${c.etiqueta} 360: overflowH = 0`, overflow360 === 0, overflow360);
+
+        // Reproductor: .marco conserva fondo oscuro
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await buscar(page, 'bleach');
+        await abrirDetalle(page, 'animeav1');
+        const abierto = await abrirReproductor(page);
+        let marcoBg = null;
+        let marcoLum = null;
+        if (abierto) {
+          await page.waitForSelector('.marco', { timeout: 15000 }).catch(() => {});
+          marcoBg = await page.evaluate(() => {
+            const m = document.querySelector('.marco');
+            return m ? getComputedStyle(m).backgroundColor : null;
+          });
+          marcoLum = marcoBg ? luminanciaRgb(marcoBg) : null;
+        }
+        check(
+          `${c.etiqueta}: .marco oscuro en reproductor`,
+          abierto && marcoLum !== null && marcoLum < 0.05,
+          { abierto, marcoBg, marcoLum: marcoLum !== null ? Math.round(marcoLum * 1000) / 1000 : null }
+        );
+
+        rep.temas.push({
+          ...c,
+          dataTheme: estado1280.dataTheme,
+          storedTheme: estado1280.storedTheme,
+          customOnAccent: estado1280.customOnAccent,
+          contrasteOn,
+          overflow1280: estado1280.overflowH,
+          overflow360,
+          marcoBg,
+          marcoLum: marcoLum !== null ? Math.round(marcoLum * 1000) / 1000 : null,
+        });
+        log('tema', c.etiqueta, 'data=', estado1280.dataTheme, 'ov1280=', estado1280.overflowH, 'ov360=', overflow360, 'marco=', marcoBg);
+      });
+    }
+  } finally {
+    await ctx.close();
+  }
+
+  writeFileSync(join(dirOut, 'temas.json'), JSON.stringify(rep, null, 2));
+  await browser.close();
+  return rep;
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
@@ -7103,7 +7311,7 @@ if (modo === 'comparar') {
   const p = pixelAt(img, x, y);
   console.log(`${png} (${img.width}x${img.height}) px(${x},${y}) = ${hex(p)} rgba(${p.join(',')})`);
 } else if (modo === 'tactiles') {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   const page = await browser.newPage();
   let fallos = 0;
   let errorForzadoFunciono = false;
@@ -7383,14 +7591,14 @@ if (modo === 'comparar') {
 } else if (modo === 'cta') {
   const rep = await cta();
   console.log('## Modo cta (T80) — barra de acción fija del detalle\n');
-  console.log('| ancho | CTA | hueco cta/barra | botones w×h | principal | secundario | ".continuar" | tarj.ep w×h | overflowH |');
+  console.log('| ancho | CTA | hueco cta/barra | botones w×h | principal | secundario | ".acciones-ficha" | tarj.ep w×h | overflowH |');
   console.log('|---|:--:|---:|---|---|---|:--:|---:|---:|');
   for (const m of rep.anchos) {
     const fmt = (r) => (r ? `${r.w}×${r.h}` : '—');
     console.log(
       `| ${m.ancho} | ${m.cta ? 'sí' : 'no'} | ${m.hueco ?? '—'} | ` +
         `${m.botones.map((b) => `${b.w}×${b.h}`).join(', ') || '—'} | ${m.principalTexto ?? '—'} | ${m.secundarioTexto ?? '—'} | ` +
-        `${m.continuar ? (m.continuar.visible ? 'visible' : 'oculto') : '—'} | ${fmt(m.tarjetaEp)} | ${m.overflowH} |`
+        `${m.accionesFicha ? (m.accionesFicha.visible ? `visible (${m.accionesFicha.botones.length})` : 'oculto') : '—'} | ${fmt(m.tarjetaEp)} | ${m.overflowH} |`
     );
   }
   console.log('\nSin progreso:', JSON.stringify(rep.sinProgreso));
@@ -7612,6 +7820,27 @@ if (modo === 'comparar') {
   if (rep.errores.length) console.log('\nErrores:', rep.errores);
   console.log(`\nCapturas (${dirOut}): ${rep.capturas.join(', ') || 'ninguna'}`);
   console.log(`Resumen JSON: ${join(dirOut, 'favoritos.json')}`);
+} else if (modo === 'temas') {
+  const rep = await temas();
+  const dirOut = process.argv[3] ?? 'docs/img/v1.7/temas';
+  console.log('## Modo temas (T116) — motor de 6 temas, persistencia y .marco oscuro\n');
+  console.log('| tema | data-theme | localStorage | on-accent | contraste | ov1280 | ov360 | .marco |');
+  console.log('|---|---|---|---:|---:|---:|---:|---|');
+  for (const t of rep.temas) {
+    console.log(
+      `| ${t.etiqueta} | ${t.dataTheme} | ${t.storedTheme} | ${t.customOnAccent || '—'} | ${t.contrasteOn ?? '—'} | ` +
+        `${t.overflow1280} | ${t.overflow360} | ${t.marcoBg ?? '—'} |`
+    );
+  }
+  const fallos = rep.funciones.filter((f) => !f.ok);
+  console.log('\n| comprobación | ok | detalle |');
+  console.log('|---|:--:|---|');
+  for (const f of rep.funciones)
+    console.log(`| ${f.nombre} | ${f.ok ? 'sí' : 'NO'} | ${f.detalle === null ? '' : JSON.stringify(f.detalle)} |`);
+  console.log(`\nComprobaciones: ${rep.funciones.length - fallos.length}/${rep.funciones.length} OK`);
+  if (rep.errores.length) console.log('\nErrores:', rep.errores);
+  console.log(`\nCapturas (${dirOut}): ${rep.capturas.join(', ') || 'ninguna'}`);
+  console.log(`Resumen JSON: ${join(dirOut, 'temas.json')}`);
 } else if (modo === 'rendimiento') {
   await rendimiento();
 } else {

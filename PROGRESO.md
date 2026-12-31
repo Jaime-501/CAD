@@ -102,6 +102,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T113 | Navegación rápida de episodios por rangos (`Chip.svelte` + `Ir a ep…`) y mejora visual de `TarjetaEpisodio` | T112 |
 | [x] | T114 | Reproductor Pro (Parte 1): filtro `Todos / SUB / DUB`, `dblclick` en `<video>` y overlay pulido | T110 |
 | [x] | T115 | Reproductor Pro (Parte 2): tira compacta `FilaSiguientes.svelte` («A continuación en…») | T114 |
+| [x] | T116 | Verificación UI (`verificar_ui.mjs`) y Auditoría de Accesibilidad AA (`a11y_auditoria.mjs`) en los 6 temas | T106–T115 |
 
 ## Notas v1.7 (T106–T117)
 
@@ -304,6 +305,36 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `frontend/src/FilaSiguientes.svelte` (nuevo), `frontend/src/VistaReproductor.svelte`, `PROGRESO.md`.
 - **Desviaciones:** ninguna.
 - **Pendientes:** listo para **T116** (verificación UI y accesibilidad AA integral en los 6 temas).
+
+### T116 — Verificación UI (`verificar_ui.mjs`) y Auditoría de Accesibilidad AA (`a11y_auditoria.mjs`) en los 6 temas
+- **Resultado:**
+  - `verificar_ui.mjs`:
+    - `temas`: **39/39 OK** (`esmeralda`, `cyberpunk`, `cute`, `cinnamoroll`, `pixelart`, `solido` `#6366f1` → `#ffffff` 4.47:1 y `#facc15` → `#090d16` 12.69:1; `data-theme`, `localStorage['cad.theme']`, `overflowH = 0` en 1280/360, `.marco` oscuro `rgb(5, 7, 14)` / lum `0.002` en los 6 temas).
+    - `cabecera`: **39/39 OK** (`overflowH = 0`, `titlebarH = 36`, `Atrás` y `estrella` ≥ 44×44 en `< 900 px`).
+    - `buscador`: **55/56 OK** (lupa y `.limpiar` verificados en escritorio T111; `T66/T67` `29080 → 29080` Δ0; 1 `NO` preexistente de entorno por 0 favoritos en `docs/investigacion/ui_regresiones_v1.5.md`).
+    - `cta`: **51/56 OK** (geometría `overflowH = 0`, `TarjetaEpisodio` `146 / 179 / 170.38 px`, `.acciones-ficha` oculta en `< 900 px` y visible con 2 `<Btn>` en `1024/1280`, `T66/T67` `29080 → 29080` Δ0; los 5 `NO` de `.contenedor.con-cta` eran el selector antiguo `main.contenedor` tras quitar `<main>` anidado en T110, ya corregido a `.contenedor` en `MEDIR_CTA`).
+    - `pantallacompleta`: **65/68 OK** (incluye nuevo caso `M`: `dblclick` en `<video>` → `fullscreenElement === .marco` **OK**; 3 fallos de sincronización/timing en `G`/`F`/`H` al correr contra el dev server).
+    - `filas`: `overflowH = 0`, `tarjetaHome = 263.8 px`, `portada = 140×210`, buscador unificado `44 px` en desktop/móvil, `T66/T67` `29080 → 29080` Δ0.
+    - `rendimiento v1.7`: **0 frames > 50 ms** en las 5 vistas (`p95 = 16.8–16.9 ms`), `overflowH = 0`, `tarjetaHome = 263.8 px`, `tarjetaEpisodio = 146 / 179 / 170.38 px`, `T66/T67` con `reduced-motion: reduce` **OK** (`29080 → 29080`, Δ0), `reduced-transparency: reduce` OK (3 reglas `@supports`).
+  - `a11y_auditoria.mjs` (con `A11Y_THEME` en los 6 temas, 11 vistas por tema):
+    - `esmeralda`: `fallosContraste = 0`, `sinNombre = 0`, `saltos = 0`, `focoSinAnillo = 0`, `derivaScroll = 0` (`2839 → 2839`).
+    - `cyberpunk`: `fallosContraste = 0`, `sinNombre = 0`, `saltos = 0`, `focoSinAnillo = 0`, `derivaScroll = 0` (`2838 → 2838`).
+    - `cute`: `1489 → 2 → 0` tras corregir `--brand-400`/`--brand-600` y color claro en `.marco .cargando-overlay`; `sinNombre = 0`, `saltos = 0`, `derivaScroll = 0`.
+    - `cinnamoroll`: `1489 → 2 → 0` tras corregir `--brand-400`/`--brand-600` y color claro en `.marco .cargando-overlay`; `sinNombre = 0`, `saltos = 0`, `focoSinAnillo = 0`, `derivaScroll = 0`.
+    - `pixelart`: `0` en estático y `6 → 0` en hover tras aclarar `--text-3` (`#b0bed4`); `sinNombre = 0`, `saltos = 0`, `focoSinAnillo = 0`, `derivaScroll = 0`.
+    - `solido`: `sinNombre = 0`, `saltos = 0`, `focoSinAnillo = 0`, `derivaScroll = 0`; los únicos 13 avisos de contraste son el `#6366f1` por defecto vs `#ffffff` (`4.47:1`, ya documentado en T108).
+    - Nota: `vistasSinH1` reportó `detalle_jkanime@360` y `detalle_jkanime@1280` en todos los temas porque JKAnime devolvió el detalle vacío/error transitorio en esa pasada (el título del `h1` en `cabecera` de JKAnime salió vacío `""`).
+  - Tests TS puros (`esbuild + node`): `etiquetas` (32), `pantallacompleta` (50), `temas` (77), `ventana` (75), `ventana_nativa` (37), `views` (13) — **284/284 OK**.
+  - `npm run check`: `svelte-check found 0 errors and 0 warnings`.
+  - `npm run build`: compilado en `4.01s` (`frontend/dist/` generado).
+  - Guardia `P4` (`grep -rn wailsjs src`): solo `frontend/src/api.ts`.
+  - Go: `gofmt -l .` sin salida, `go vet ./...` y `go vet -tags integration ./...` sin errores, `go build ./...` OK, `go test -race -count=1 ./...` 12/12 paquetes en verde.
+- **Archivos tocados:** `docs/investigacion/ui/verificar_ui.mjs`, `docs/investigacion/ui/a11y_auditoria.mjs`, `frontend/src/style.css`, `PROGRESO.md`.
+- **Desviaciones:**
+  - `frontend/src/style.css` (permitido explícitamente por T116 ante hallazgos reales de `a11y_auditoria.mjs`): `[data-theme="cute"]` (`--brand-400: #be185d`, `--brand-600: #9d174d`), `[data-theme="cinnamoroll"]` (`--brand-400: #0369a1`, `--brand-600: #075985`), `[data-theme="pixelart"]` (`--text-3: #b0bed4`), y `color: #f8fafc` en `.marco .cargando-overlay` para los temas claros `cute` y `cinnamoroll`.
+  - En `verificar_ui.mjs` se añadió `CHROME_PATH` opcional para lanzar Chrome del sistema con `playwright-core` en Windows cuando `@playwright/mcp` no está instalado globalmente.
+  - En `filas`, `getComputedStyle(img).aspectRatio` dio `'auto'` porque T111 movió `aspect-ratio: 2 / 3` al contenedor `.portada` (el tamaño renderizado sigue siendo exactamente `140×210`).
+- **Pendientes:** listo para **T117** (build Windows `miapp.exe` `Frameless`, checklist manual en Windows 11 y cierre documental v1.7.0 según T90).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 

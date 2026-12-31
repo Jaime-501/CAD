@@ -468,9 +468,9 @@ input {
     --text-3: #933b70;
     --text-4: #a85c89;
 
-    --brand-400: #ec4899;
+    --brand-400: #be185d;
     --brand-500: #db2777;
-    --brand-600: #be185d;
+    --brand-600: #9d174d;
     --brand-glow: #f472b6;
     --brand-teal: #a855f7;
     --on-brand: #ffffff;
@@ -531,9 +531,9 @@ input {
     --text-3: #3d688c;
     --text-4: #5e84a3;
 
-    --brand-400: #38bdf8;
+    --brand-400: #0369a1;
     --brand-500: #0284c7;
-    --brand-600: #0369a1;
+    --brand-600: #075985;
     --brand-glow: #7dd3fc;
     --brand-teal: #ec4899;
     --on-brand: #ffffff;
@@ -572,6 +572,12 @@ input {
     background: #05070e;
 }
 
+/* Contraste AA sobre el velo oscuro del reproductor en temas claros (T116) */
+[data-theme="cute"] .marco .cargando-overlay,
+[data-theme="cinnamoroll"] .marco .cargando-overlay {
+    color: #f8fafc;
+}
+
 /* --- 4. Pixel Art 16-bit Arcade --- */
 [data-theme="pixelart"] {
     color-scheme: dark;
@@ -597,7 +603,7 @@ input {
 
     --text-1: #f4f4f4;
     --text-2: #c0cbdc;
-    --text-3: #99a7be;
+    --text-3: #b0bed4;
     --text-4: #707e96;
 
     --brand-400: #feae34;

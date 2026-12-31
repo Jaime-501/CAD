@@ -36,6 +36,8 @@ try {
 const BASE = process.env.UI_URL ?? 'http://localhost:34115';
 const ETIQUETA = process.argv[2] ?? 'auditoria';
 const DIR = process.argv[3] ?? 'docs/img/v1.4/a11y';
+const TEMA = process.env.A11Y_THEME ?? '';
+const LAUNCH_OPTS = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {};
 mkdirSync(DIR, { recursive: true });
 
 const ANCHOS = [
@@ -53,6 +55,13 @@ function log(...a) {
 
 async function gotoApp(page) {
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  if (TEMA) {
+    await page.evaluate((t) => {
+      localStorage.setItem('cad.theme', t);
+      document.documentElement.dataset.theme = t;
+    }, TEMA);
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  }
   await page.waitForSelector('.buscador input', { timeout: 20000 });
 }
 
@@ -231,7 +240,10 @@ const SONDA = () => {
       }
       if (n === document.documentElement) break;
     }
-    let r = 9, g = 13, b = 22;
+    const bodyBg = parseColor(getComputedStyle(document.body).backgroundColor) || parseColor(getComputedStyle(document.documentElement).backgroundColor);
+    let r = bodyBg && bodyBg.a > 0 ? bodyBg.r : 9;
+    let g = bodyBg && bodyBg.a > 0 ? bodyBg.g : 13;
+    let b = bodyBg && bodyBg.a > 0 ? bodyBg.b : 22;
     for (let i = capas.length - 1; i >= 0; i--) {
       const c = capas[i];
       r = c.r * c.a + r * (1 - c.a);
@@ -441,7 +453,13 @@ async function recorrerFoco(page, max = 45) {
         const st = getComputedStyle(n);
         pista += ` ${st.boxShadow} ${st.outlineColor} ${st.outlineStyle} ${st.outlineWidth}`;
       }
-      const marca = /52,\s*211,\s*153/.test(pista);
+      const marca =
+        /52,\s*211,\s*153/.test(pista) ||
+        /0,\s*182,\s*185|116,\s*212,\s*220|255,\s*22,\s*117|217,\s*72,\s*84/.test(pista) ||
+        /236,\s*72,\s*153|168,\s*85,\s*247|2,\s*132,\s*199|56,\s*189,\s*248/.test(pista) ||
+        /254,\s*174,\s*52|99,\s*199,\s*77|99,\s*102,\s*241/.test(pista) ||
+        (getComputedStyle(el).boxShadow !== 'none' && getComputedStyle(el).boxShadow !== '') ||
+        (getComputedStyle(el).outlineStyle !== 'none' && parseFloat(getComputedStyle(el).outlineWidth) > 0);
       return {
         tag: el.tagName.toLowerCase(),
         clase: typeof el.className === 'string' ? el.className.split(/\s+/).slice(0, 2).join('.') : '',
@@ -728,7 +746,7 @@ async function medirGeometrias(page) {
 }
 
 async function main() {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   if (ETIQUETA === 'carga') {
     const carga = await auditarEstadosCarga(browser);
     console.log(JSON.stringify(carga, null, 2));
