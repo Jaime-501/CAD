@@ -100,6 +100,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T111 | Buscador y Home Desktop Pro (campo unificado, `Ctrl+K`/`/`, píldora `▶` y CTAs en vacíos) | T109, T110 |
 | [x] | T112 | `VistaDetalle` Cinematográfica (Ficha Hero con backdrop AA, fix `"0 episodios"`, esqueleto y CTA desktop) | T110 |
 | [x] | T113 | Navegación rápida de episodios por rangos (`Chip.svelte` + `Ir a ep…`) y mejora visual de `TarjetaEpisodio` | T112 |
+| [x] | T114 | Reproductor Pro (Parte 1): filtro `Todos / SUB / DUB`, `dblclick` en `<video>` y overlay pulido | T110 |
 
 ## Notas v1.7 (T106–T117)
 
@@ -262,6 +263,26 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `frontend/src/ventana.ts`, `frontend/src/ventana.test.ts`, `frontend/src/VistaDetalle.svelte`, `frontend/src/TarjetaEpisodio.svelte`, `PROGRESO.md`.
 - **Desviaciones:** ninguna.
 - **Pendientes:** listo para **T114** (Reproductor Pro parte 1: filtro `SUB/DUB`, `dblclick` en `<video>` y overlay de carga).
+
+### T114 — Reproductor Pro (Parte 1): filtro `Todos / SUB / DUB`, `dblclick` en `<video>` y overlay pulido
+- **Resultado:**
+  - `src/etiquetas.test.ts`: `OK (32 comprobaciones)`
+  - `src/pantallacompleta.test.ts`: `OK (50 comprobaciones)`
+  - `src/temas.test.ts`: `OK (77 comprobaciones)`
+  - `src/ventana.test.ts`: `OK (75 comprobaciones)`
+  - `src/ventana_nativa.test.ts`: `OK (37 comprobaciones)`
+  - `src/views.test.ts`: `OK (13 comprobaciones)`
+  - `npm run check`: `svelte-check found 0 errors and 0 warnings`
+  - `npm run build`: compilado en `5.44s` (`frontend/dist/` generado)
+  - `grep -rn 'wailsjs' frontend/src`: solo `frontend/src/api.ts`
+  - `gofmt -l .`: sin salida
+  - `go vet ./...` y `go vet -tags integration ./...`: sin errores
+  - `go build ./...`: sin errores
+  - `go test -race -count=1 ./...`: 12/12 paquetes con tests en verde (`internal/app` 4.122s, `cache` 1.085s, `db` 6.080s, `httpx` 1.061s, `logx` 1.037s, `models` 1.029s, `scraper` 1.021s, `scraper/animeav1` 6.155s, `scraper/embeds` 1.462s, `scraper/jkanime` 8.255s, `scraper/jkanime/extractors` 1.719s, `stream` 1.375s).
+  - Invariantes preservados: sincronizador de pantalla completa (`fullscreenchange`, `onDestroy`, `liberar()`), ocultado del botón nativo del `<video>` (`controlsList="nofullscreen"` + pseudo-elemento) y cambio de episodio en caliente (`sincronizarEpisodio` / `empezarDesdeCero`).
+- **Archivos tocados:** `frontend/src/SelectorFuente.svelte`, `frontend/src/VistaReproductor.svelte`, `PROGRESO.md`.
+- **Desviaciones:** En `VistaReproductor.svelte` se usó `ondblclick={alDobleClicVideo}` (con `e.preventDefault()` y `e.stopPropagation()`) en lugar de `on:dblclick|preventDefault|stopPropagation` porque el componente ya usa sintaxis de eventos Svelte 5 (`onclick`) en el botón de pantalla completa y `svelte-check` prohíbe mezclar ambas sintaxis. Además, el reseteo de `filtroIdioma = null` al cambiar de episodio se aplica tras cargar la nueva lista de fuentes en `cargarFuentes` (para poder comprobar los idiomas reales del nuevo episodio) y resetea también si el nuevo episodio no ofrece ambos `SUB` y `DUB`. En `SelectorFuente.svelte` en `< 900 px`, el scroll horizontal de `.botones` ajusta sus márgenes negativos a `--sp-4` para quedar contenido dentro del panel con borde/radio.
+- **Pendientes:** listo para **T115** (Reproductor Pro parte 2: `FilaSiguientes.svelte`).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 

@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { VideoSourceView } from './api';
-  import { agruparFuentes, type FiltroIdioma } from './etiquetas';
+  import { agruparFuentes, etiquetaIdioma, type FiltroIdioma } from './etiquetas';
+  import Chip from './Chip.svelte';
   import Icono from './Icono.svelte';
 
   /**
-   * Selector manual de servidor/idioma/calidad (T27/T34/T63).
+   * Selector manual de servidor/idioma/calidad (T27/T34/T63/T114).
    *
    * Los **principales** (HLS/MP4: jkplayer, MediaFire, el HLS de AnimeAV1 y
    * el MP4Upload resuelto) van primero, en la fila de siempre. Los **extras**
@@ -14,15 +15,21 @@
    * clasificación es por TIPO, nunca por nombre, y cada botón es texto
    * (`Servidor · Idioma · Calidad`, ver `etiquetaFuente`), nunca solo color.
    *
-   * `filtro` queda a `null` (sin filtro, SUB y DUB a la vista) hasta que haya
-   * un control de idioma: cambiarlo filtra sin tocar el resto.
+   * T114: cuando el episodio ofrece fuentes con ambos idiomas declarados
+   * (`SUB` y `DUB`), la cabecera muestra chips de filtro rápido
+   * `Todos / SUB / DUB`.
    */
   export let fuentes: VideoSourceView[] = [];
   export let filtro: FiltroIdioma = null;
   export let actual = 0;
   /** Recibe el índice en la lista COMPLETA, aunque se muestre filtrada. */
   export let elegir: (indice: number) => void;
+  /** T114: notifica el cambio de filtro de idioma (`null` = Todos). */
+  export let onCambiarFiltro: (nuevo: FiltroIdioma) => void = () => {};
 
+  $: totalSub = fuentes.filter((f) => etiquetaIdioma(f) === 'SUB').length;
+  $: totalDub = fuentes.filter((f) => etiquetaIdioma(f) === 'DUB').length;
+  $: mostrarFiltroIdioma = totalSub > 0 && totalDub > 0;
   $: grupos = agruparFuentes(fuentes, filtro);
   $: activaEsIframe = fuentes[actual]?.type === 'iframe';
   $: requiereAbierto = activaEsIframe || grupos.principales.length === 0;
@@ -46,7 +53,22 @@
 </script>
 
 <div class="selector">
-  <span class="titulo">Servidor · Idioma</span>
+  <div class="cabecera-selector">
+    <span class="titulo">Servidor · Idioma · Calidad</span>
+    {#if mostrarFiltroIdioma}
+      <div class="filtro-idioma" role="group" aria-label="Filtrar fuentes por idioma">
+        <Chip activo={filtro === null} onClick={() => onCambiarFiltro(null)}>
+          Todos ({fuentes.length})
+        </Chip>
+        <Chip activo={filtro === 'SUB'} onClick={() => onCambiarFiltro('SUB')}>
+          SUB ({totalSub})
+        </Chip>
+        <Chip activo={filtro === 'DUB'} onClick={() => onCambiarFiltro('DUB')}>
+          DUB ({totalDub})
+        </Chip>
+      </div>
+    {/if}
+  </div>
   {#if grupos.principales.length > 0}
     <div class="botones">
       {#each grupos.principales as fila (fila.indice)}
@@ -100,12 +122,30 @@
 <style>
   .selector {
     margin-top: 1rem;
+    padding: var(--sp-4);
+    border-radius: var(--r-lg);
+    background: var(--surface-card);
+    border: var(--border-width, 1px) solid var(--border-subtle);
+  }
+  .cabecera-selector {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-3);
   }
   .titulo {
     display: block;
     color: var(--text-3);
     font-size: 13px;
-    margin-bottom: var(--sp-2);
+    margin: 0;
+  }
+  .filtro-idioma {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-2);
   }
   .botones {
     display: flex;
@@ -173,7 +213,6 @@
     }
     .titulo {
       font-size: var(--fs-sm);
-      margin-bottom: var(--sp-2);
     }
     .botones {
       flex-wrap: nowrap;
@@ -181,9 +220,9 @@
       overflow-x: auto;
       scroll-snap-type: x proximity;
       scrollbar-width: none;
-      margin-inline: calc(-1 * var(--gutter));
-      padding-inline: var(--gutter);
-      scroll-padding-inline: var(--gutter);
+      margin-inline: calc(-1 * var(--sp-4));
+      padding-inline: var(--sp-4);
+      scroll-padding-inline: var(--sp-4);
       overscroll-behavior-x: contain;
     }
     .botones::-webkit-scrollbar {
