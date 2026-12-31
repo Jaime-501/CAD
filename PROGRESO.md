@@ -101,6 +101,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T112 | `VistaDetalle` Cinematográfica (Ficha Hero con backdrop AA, fix `"0 episodios"`, esqueleto y CTA desktop) | T110 |
 | [x] | T113 | Navegación rápida de episodios por rangos (`Chip.svelte` + `Ir a ep…`) y mejora visual de `TarjetaEpisodio` | T112 |
 | [x] | T114 | Reproductor Pro (Parte 1): filtro `Todos / SUB / DUB`, `dblclick` en `<video>` y overlay pulido | T110 |
+| [x] | T115 | Reproductor Pro (Parte 2): tira compacta `FilaSiguientes.svelte` («A continuación en…») | T114 |
 
 ## Notas v1.7 (T106–T117)
 
@@ -283,6 +284,26 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 - **Archivos tocados:** `frontend/src/SelectorFuente.svelte`, `frontend/src/VistaReproductor.svelte`, `PROGRESO.md`.
 - **Desviaciones:** En `VistaReproductor.svelte` se usó `ondblclick={alDobleClicVideo}` (con `e.preventDefault()` y `e.stopPropagation()`) en lugar de `on:dblclick|preventDefault|stopPropagation` porque el componente ya usa sintaxis de eventos Svelte 5 (`onclick`) en el botón de pantalla completa y `svelte-check` prohíbe mezclar ambas sintaxis. Además, el reseteo de `filtroIdioma = null` al cambiar de episodio se aplica tras cargar la nueva lista de fuentes en `cargarFuentes` (para poder comprobar los idiomas reales del nuevo episodio) y resetea también si el nuevo episodio no ofrece ambos `SUB` y `DUB`. En `SelectorFuente.svelte` en `< 900 px`, el scroll horizontal de `.botones` ajusta sus márgenes negativos a `--sp-4` para quedar contenido dentro del panel con borde/radio.
 - **Pendientes:** listo para **T115** (Reproductor Pro parte 2: `FilaSiguientes.svelte`).
+
+### T115 — Reproductor Pro (Parte 2): tira compacta `FilaSiguientes.svelte` («A continuación en…»)
+- **Resultado:**
+  - `src/etiquetas.test.ts`: `OK (32 comprobaciones)`
+  - `src/pantallacompleta.test.ts`: `OK (50 comprobaciones)`
+  - `src/temas.test.ts`: `OK (77 comprobaciones)`
+  - `src/ventana.test.ts`: `OK (75 comprobaciones)`
+  - `src/ventana_nativa.test.ts`: `OK (37 comprobaciones)`
+  - `src/views.test.ts`: `OK (13 comprobaciones)`
+  - `npm run check`: `svelte-check found 0 errors and 0 warnings`
+  - `npm run build`: compilado en `3.50s` (`frontend/dist/` generado)
+  - `grep -rn wailsjs frontend/src`: solo `frontend/src/api.ts`
+  - `gofmt -l .`: sin salida
+  - `go vet ./...` y `go vet -tags integration ./...`: sin errores
+  - `go build ./...`: sin errores
+  - `go test -race -count=1 ./...`: 12/12 paquetes con tests en verde (`internal/app` 3.983s, `cache` 1.073s, `db` 6.200s, `httpx` 1.066s, `logx` 1.030s, `models` 1.048s, `scraper` 1.020s, `scraper/animeav1` 6.420s, `scraper/embeds` 1.597s, `scraper/jkanime` 8.393s, `scraper/jkanime/extractors` 2.072s, `stream` 1.492s).
+  - Invariantes preservados: sintaxis de eventos Svelte 5 en `VistaReproductor.svelte` (`onclick`, `ondblclick` sin mezclar `on:...`), sincronizador de pantalla completa, botón nativo oculto, cambio de episodio en caliente sin remontaje, y todo lo añadido en T114 (`ondblclick={alDobleClicVideo}`, fondo `#05070e` en `.marco`/`.video`/`.marco:fullscreen`, spinner en `.cargando-overlay`, y reseteo de `filtroIdioma` en `cargarFuentes`).
+- **Archivos tocados:** `frontend/src/FilaSiguientes.svelte` (nuevo), `frontend/src/VistaReproductor.svelte`, `PROGRESO.md`.
+- **Desviaciones:** ninguna.
+- **Pendientes:** listo para **T116** (verificación UI y accesibilidad AA integral en los 6 temas).
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 

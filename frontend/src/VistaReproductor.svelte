@@ -21,6 +21,7 @@
   import Btn from './Btn.svelte';
   import CabeceraVista from './CabeceraVista.svelte';
   import EstadoVista from './EstadoVista.svelte';
+  import FilaSiguientes from './FilaSiguientes.svelte';
   import Icono from './Icono.svelte';
   import SelectorFuente from './SelectorFuente.svelte';
 
@@ -120,6 +121,11 @@
     $currentDetail.id === $seleccion?.animeID
       ? $currentDetail
       : null;
+  // T115: lista ascendente del proveedor actual para la tira «A continuación».
+  $: episodiosOrdenados =
+    $currentProvider === $seleccion?.provider
+      ? [...$episodes].sort((a, b) => a.number - b.number || a.id.localeCompare(b.id))
+      : [];
 
   onMount(() => {
     // T93: asignación robusta de `.marco` (el bind:this puede no dispararse en
@@ -260,6 +266,21 @@
       episodeID: sigEpisodioID,
       episodeNumber: sigNumero,
       episodeTitle: titulo,
+    });
+  }
+
+  /** T115: salta a un episodio desde la tira «A continuación» sin remontar la vista. */
+  function irAEpisodioCola(ep: models.Episode): void {
+    const sel = get(seleccion);
+    if (!sel || ep.id === sel.episodeID) return;
+    guardarProgreso(true);
+    navegarA('reproductor', {
+      provider: sel.provider,
+      animeID: sel.animeID,
+      title: sel.title,
+      episodeID: ep.id,
+      episodeNumber: ep.number,
+      episodeTitle: ep.title,
     });
   }
 
@@ -813,6 +834,14 @@
       onCambiarFiltro={(f) => (filtroIdioma = f)}
     />
   {/if}
+
+  <FilaSiguientes
+    tituloAnime={$seleccion?.title ?? ''}
+    episodios={episodiosOrdenados}
+    actualId={$seleccion?.episodeID ?? ''}
+    progreso={$progressMap}
+    onElegir={irAEpisodioCola}
+  />
 </div>
 
 <style>
