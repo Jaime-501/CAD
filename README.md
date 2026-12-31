@@ -25,7 +25,10 @@ Aplicación de escritorio para Windows (la ventana se titula **CAD · Comfort An
 - **Saltar al siguiente episodio** con el botón **Siguiente ▸** del reproductor (o la tecla **N**): se ve atenuado mientras reproduces, se aclara al pasar el ratón o al pausar y se resalta cuando el episodio llega al 90 %. No aparece en películas ni en el último episodio.
 - **Ver en pantalla completa** con el botón del reproductor: el marco del vídeo (con el chip **Siguiente ▸**) y la ventana pasan a ocupar todo el monitor. Pulsa el mismo botón o **Esc** para salir.
 - **Usarla en una ventana estrecha** (móvil o tableta): por debajo de 900 px la **hamburguesa se sustituye por una barra de navegación inferior** (Descubrir, Buscar, Favoritos, Historial) y el historial se abre como un **cajón** que no deja escapar el teclado. La cabecera del detalle es compacta y fija, la sinopsis se pliega tras 4 líneas con **Ver más**, los accesos al episodio quedan **pegados al pulgar** («Continuar · Ep. N» y «Reiniciar»), las tarjetas de episodio y los resultados se reparten en 2–3 columnas y los botones miden al menos 44 px. **En ventanas anchas (≥ 900 px) todo se ve igual que antes**: la barra lateral sigue a la izquierda y la geometría no cambia.
-- **Ordenar los episodios** a tu gusto: el botón junto a «Episodios (N)» invierte la lista entre ascendente y descendente.
+- **Ordenar y navegar los episodios** a tu gusto: el botón junto a «Episodios (N)» invierte la lista entre ascendente y descendente; en series largas tienes **chips de rangos** (`1 – 50`…) y el campo **Ir a ep…**.
+- **Personalizar la ventana y el tema (v1.7.0):** barra de título `Frameless` minimalista (arrastrable, con botón *Siempre encima*, minimizar/maximizar/cerrar y esquinas redondeadas nativas en Windows 11) y **6 temas visuales** persistentes (`Esmeralda`, `Cyberpunk`, `Cute Pastel`, `Cinnamoroll`, `Pixel Art` y `Sólido` con selector de color libre).
+- **Filtro `SUB/DUB` y tira «A continuación» en el reproductor:** filtra fuentes por idioma (`Todos / SUB / DUB`), haz **doble clic** sobre el vídeo para entrar/salir de pantalla completa sobre todo el marco y cambia de episodio sin salir del reproductor.
+- **Buscador de escritorio rápido:** campo unificado con lupa, botón limpiar `✕` y atajos **`Ctrl+K`** / **`/`**, más **rail lateral contraído** (`60 px`) con mini-fichas.
 ## Instalación
  
 1. Ve a la sección [**Releases**](../../releases) de este repositorio y descarga el archivo `.zip` de la última versión.
@@ -46,8 +49,7 @@ Aplicación de escritorio para Windows (la ventana se titula **CAD · Comfort An
  
 La app solo guarda tu historial de visualización y tus favoritos, en tu propio equipo:
  
-- `%AppData%\miapp\historial.json` — el progreso de cada episodio. Puedes copiarlo para hacer una copia de seguridad o borrarlo para empezar de cero.
-- `%AppData%\miapp\favoritos.json` — los animes marcados con la estrella.
+- `%AppData%\miapp\comfort_anime.db` — base de datos SQLite local (historial, favoritos y caché de Home/detalle; si vienes de una versión anterior con `historial.json`/`favoritos.json`, se migran solos y se conservan como `.bak`).
 - `%AppData%\miapp.exe\` — carpeta del motor de la interfaz (WebView2). Se crea sola; puedes ignorarla.
 No hay cuentas ni registro, y la app no envía tus datos a ningún servidor propio.
  

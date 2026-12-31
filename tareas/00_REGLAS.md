@@ -57,9 +57,9 @@ docs/
   img/                    # capturas para la documentación
   BITACORA.md             # historial; NO se lee por defecto
   DESARROLLO.md           # guía de desarrollo
-  PROGRESO_v1.0.md … PROGRESO_v1.5.md  PROGRESO_v1.5.1.md  PROGRESO_v1.6.md  PROGRESO_embeds_adds.md  # historiales
+  PROGRESO_v1.0.md … PROGRESO_v1.5.md  PROGRESO_v1.5.1.md  PROGRESO_v1.6.md  PROGRESO_v1.7.md  PROGRESO_embeds_adds.md  # historiales
 tareas/
-  archivo/                # fichas cerradas (T01–T105)
+  archivo/                # fichas cerradas (T01–T117)
 frontend/
   index.html              # documento HTML (meta referrer no-referrer, lang="es")
   src/
@@ -68,6 +68,8 @@ frontend/
     favoritos.ts  historial.ts  home.ts  retomar.ts  toasts.ts
     etiquetas.ts  deslizar.ts  ventana.ts  revelar.ts  vite-env.d.ts (+ *.test.ts)
     pantallacompleta.ts  pantallacompleta.test.ts   # T91: ventana ↔ Fullscreen API
+    ventana_nativa.ts    ventana_nativa.test.ts     # T106: estado ventana Frameless
+    temas_puro.ts        temas.ts  temas.test.ts    # T108: motor de 6 temas + color libre
     App.svelte  Vista*.svelte  Tarjeta*.svelte  Boton*.svelte
     BarraLateral.svelte  FilaAnimes.svelte  GridFavoritos.svelte
     SelectorFuente.svelte  Toast.svelte
@@ -76,6 +78,8 @@ frontend/
     FilaContinuar.svelte  TarjetaContinuar.svelte
     Icono.svelte  Btn.svelte  Chip.svelte  Insignia.svelte
     Esqueleto.svelte  EstadoVista.svelte
+    # nuevos en la serie v1.7.0 (T106–T117):
+    BarraTitulo.svelte  SelectorTema.svelte  FilaSiguientes.svelte
     assets/               # logo (las fuentes locales vienen de npm)
   wailsjs/                # bindings generados por Wails — NO EDITAR
 ```

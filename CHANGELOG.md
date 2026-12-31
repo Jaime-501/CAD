@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.7.0
+
+Salto UX/UI de escritorio, **ventana `Frameless` personalizada** en Windows 11/10 y **motor de 6 temas visuales** persistentes. Sin cambios en el núcleo Go, en SQLite ni en los 16 métodos de Wails (el único `.go` modificado respecto a la v1.6.0 es `main.go` con opciones declarativas de ventana).
+
+### Añadido
+
+- **Ventana `Frameless` minimalista en Windows 11/10** (T106–T107): barra de título propia (`BarraTitulo.svelte`, `--wails-draggable`) con subtítulo contextual, botón *Siempre encima* (pin), minimizar, maximizar/restaurar y cerrar; conserva las esquinas redondeadas nativas, sombra Aero y Aero Snap (`DisableFramelessWindowDecorations: false`). Se oculta automáticamente en pantalla completa.
+- **Motor de 6 temas visuales persistentes** (T108–T109): `Esmeralda` (base), `Cyberpunk` (HUD táctico), `Cute Pastel` (claro), `Cinnamoroll` (claro), `Pixel Art 16-bit` y `Sólido` (mate con selector de color libre y contraste WCAG automático de texto sobre el acento). Incluyen popover `SelectorTema.svelte` en la barra de título (escritorio) y acceso en modo estrecho (`< 900 px`), además de sincronización con el marco claro/oscuro de la ventana nativa.
+- **Navegación rápida de episodios por rangos** (T113): chips `1 – 50`… (`Chip.svelte`) y campo `Ir a ep…` para saltar directamente a un episodio sin alterar las alturas intrínsecas de `TarjetaEpisodio.svelte`.
+- **Reproductor Pro** (T114–T115): chips de filtro de idioma `Todos / SUB / DUB` en `SelectorFuente.svelte`, doble clic en `<video>` sincronizado con el `.marco` a pantalla completa y tira compacta `FilaSiguientes.svelte` («A continuación en…») para cambiar de episodio sin salir del reproductor.
+- **Verificación UI y accesibilidad por tema** (T116): `verificar_ui.mjs` pasa de 20 a **21 modos** (añadido `temas`; `pantallacompleta` suma el caso `M` para `dblclick` en `<video>` → `.marco`); `verificar_ui.mjs` y `a11y_auditoria.mjs` aceptan `CHROME_PATH` opcional (Chrome del sistema con `playwright-core`) y `a11y_auditoria.mjs` acepta `A11Y_THEME`.
+
+### Mejorado
+
+- **Ficha Hero de detalle** (T112): backdrop ambiental con contraste AA, esqueleto de carga sin CLS y acciones `Continuar / Empezar + Reiniciar` en escritorio (manteniendo `BarraAccion` fija en `< 900 px`).
+- **Buscador, Home y rail lateral contraído** (T110–T111): campo de búsqueda unificado con lupa, botón limpiar `✕` y atajos `Ctrl+K` / `/`; píldora `▶` en hover de `TarjetaAnime`; CTAs accionables en estados vacíos; y rail colapsado útil de `60 px` con mini-fichas interactivas.
+- **Higiene semántica y Design System** (T110): eliminación de `<main>` anidado, `alt=""` en `TarjetaAnime`, `--fav` dorado en `BotonFavorito` e iconos unificados con `<Icono>`.
+
+### Corregido
+
+- **Indicador `"0 episodios"` en JKAnime** (T112): la ficha de detalle ya no muestra `"0 episodios"` durante la carga inicial cuando la primera tanda aún no ha llegado.
+- **Contraste AA en temas (T116)**: ajustes en `frontend/src/style.css` para `--brand-400`/`--brand-600` en `cute` (`#be185d`/`#9d174d`) y `cinnamoroll` (`#0369a1`/`#075985`), `--text-3` en `pixelart` (`#b0bed4`), y texto claro (`#f8fafc`) en `.marco .cargando-overlay` para los temas claros `cute` y `cinnamoroll`.
+
 ## 1.6.0
 
 Migración de la persistencia local de archivos JSON a **SQLite embebido** en Go puro (sin CGO), con migración automática segura desde `historial.json`/`favoritos.json` y caché persistente de metadatos. Sin cambios en la interfaz ni en los 16 métodos de Wails.
