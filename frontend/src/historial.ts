@@ -241,6 +241,11 @@ export function claveDe(p: models.WatchProgress): models.ContinuarClave {
   return { provider: proveedorDe(p), anime_id: p.anime_id };
 }
 
+/** Compone la lista de claves de descarte a partir de varios registros. */
+export function clavesDe(registros: models.WatchProgress[]): models.ContinuarClave[] {
+  return (registros ?? []).map(claveDe);
+}
+
 /**
  * Selección de navegación para abrir directamente un episodio del historial
  * (T107) con la misma forma que usa `VistaDetalle.abrirEpisodio`:
@@ -266,7 +271,7 @@ export function seleccionDeEpisodio(p: models.WatchProgress): SeleccionAnime {
  */
 export async function descartarContinuar(registros: models.WatchProgress[]): Promise<void> {
   if (registros.length === 0) return;
-  const claves = registros.map((r) => claveDe(r));
+  const claves = clavesDe(registros);
   try {
     await descartarContinuarClaves(claves);
     await cargarHistorial();

@@ -8,7 +8,7 @@
   import { retomar } from './retomar';
   import { disposeEvents, initEvents, search, searchState } from './stores';
   import Toast from './Toast.svelte';
-  import { drawerOpen, isNarrow, limpiarBusqueda, pestanaHome } from './ui';
+  import { isNarrow, limpiarBusqueda, pestanaHome } from './ui';
   import {
     claveScroll,
     guardarScroll,
@@ -28,9 +28,6 @@
   let vistaPrevia: VistaNombre = 'busqueda';
   /** Para refrescar el historial al salir del reproductor (T49). */
   let vistaPreviaHistorial: VistaNombre = 'busqueda';
-  /** Referencia a la barra inferior (T73) para devolverle el foco. */
-  let barraInferior: { enfocarHistorial: () => void } | null = null;
-
   onMount(() => {
     // window.go solo lo inyecta el dev server de Wails (:34115),
     // no el servidor de Vite (:5173)
@@ -91,15 +88,6 @@
   $: barraVisible = $isNarrow && $vista !== 'reproductor';
 
   /**
-   * T89: con el cajón de historial abierto en modo estrecho, el contenido de
-   * fondo (área principal) y la barra inferior quedan `inert`: no son
-   * alcanzables con el teclado y el foco no se escapa del cajón. El cajón y su
-   * velo son HERMANOS de `.area-principal` (los renderiza `BarraLateral` dentro
-   * de `.app-shell`), así que no se inertizan a sí mismos.
-   */
-  $: cajonAbierto = $drawerOpen && $isNarrow;
-
-  /**
    * Destino resaltado (T73): en `busqueda` con consulta, "buscar"; en
    * `busqueda` sin consulta, la pestaña del Home (`descubrir`|`favoritos`);
    * en `detalle` —y en el reproductor, donde la barra no se ve—, ninguno.
@@ -111,13 +99,8 @@
         : $pestanaHome
       : null;
 
-  function cerrarCajonSiAbierto(): void {
-    if (get(drawerOpen)) drawerOpen.set(false);
-  }
-
   /** Descubrir / Favoritos: fija la pestaña y vuelve al Home (limpia consulta). */
   function irAHome(pestana: 'descubrir' | 'favoritos'): void {
-    cerrarCajonSiAbierto();
     pestanaHome.set(pestana);
     if (get(vista) !== 'busqueda') navegarA('busqueda');
     if (get(searchState).query !== '') {
@@ -128,22 +111,20 @@
 
   /** Buscar: vuelve a la búsqueda y enfoca el input (sin desplazarse). */
   async function irABuscar(): Promise<void> {
-    cerrarCajonSiAbierto();
     if (get(vista) !== 'busqueda') navegarA('busqueda');
     await tick();
     window.scrollTo(0, 0);
     document.getElementById('buscador-anime')?.focus({ preventScroll: true });
   }
 
-  /** Historial: abre el cajón existente. */
+  /** Historial: fija la pestaña Historial y vuelve al Home (limpia consulta). */
   function irAHistorial(): void {
-    drawerOpen.set(true);
-  }
-
-  /** Al cerrar el cajón desde la barra, el foco vuelve al destino Historial. */
-  async function enfocarHistorialBarra(): Promise<void> {
-    await tick();
-    barraInferior?.enfocarHistorial();
+    pestanaHome.set('historial');
+    if (get(vista) !== 'busqueda') navegarA('busqueda');
+    if (get(searchState).query !== '') {
+      void search('');
+      limpiarBusqueda.update((n) => n + 1);
+    }
   }
 </script>
 
@@ -163,11 +144,11 @@
   style:--bar-offset={barraVisible ? 'calc(var(--bar-h) + var(--sab))' : '0px'}
 >
   <div class="app-shell" class:sin-barra={$vista === 'reproductor' || $isNarrow}>
-    {#if $vista !== 'reproductor'}
-      <BarraLateral onOpen={retomar} onCerrarCajon={enfocarHistorialBarra} />
+    {#if $vista !== 'reproductor' && !$isNarrow}
+      <BarraLateral onOpen={retomar} />
     {/if}
 
-    <main class="area-principal" class:con-barra={barraVisible} inert={cajonAbierto}>
+    <main class="area-principal" class:con-barra={barraVisible}>
       {#if !puente}
         <p class="aviso-puente">{MENSAJE_PUENTE}</p>
       {/if}
@@ -183,22 +164,13 @@
   </div>
 
   {#if barraVisible}
-    <!--
-      T89: Svelte 5 no reenvía atributos a un componente, así que el `inert`
-      va en un envoltorio sin caja (`display: contents`) que envuelve la barra
-      inferior. Con el cajón abierto, la barra deja de ser alcanzable con el
-      teclado.
-    -->
-    <div class="zona-barra-inferior" inert={cajonAbierto}>
-      <BarraInferior
-        bind:this={barraInferior}
-        activo={barraActiva}
-        onDescubrir={() => irAHome('descubrir')}
-        onBuscar={irABuscar}
-        onFavoritos={() => irAHome('favoritos')}
-        onHistorial={irAHistorial}
-      />
-    </div>
+    <BarraInferior
+      activo={barraActiva}
+      onDescubrir={() => irAHome('descubrir')}
+      onBuscar={irABuscar}
+      onFavoritos={() => irAHome('favoritos')}
+      onHistorial={irAHistorial}
+    />
   {/if}
 
   <!-- Toast de una ranura (T51): montado una sola vez, fijo abajo-centro. -->
@@ -208,11 +180,6 @@
 <style>
   /* T73: contenedor sin caja (display: contents) para exponer --bar-offset. */
   .raiz {
-    display: contents;
-  }
-  /* T89: envoltorio sin caja para poder marcar la barra inferior como
-     `inert` mientras el cajón de historial está abierto. */
-  .zona-barra-inferior {
     display: contents;
   }
   .app-shell {

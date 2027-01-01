@@ -5,8 +5,6 @@
  *   persiste en `localStorage` bajo la clave `cad.sidebarCollapsed`, con todo
  *   el acceso en try/catch (un WebView sin storage no debe romper la app).
  *   Por defecto `false` (expandida).
- * - `drawerOpen`: cajón del historial en modo estrecho; no se persiste.
- *   Por defecto `false`.
  * - `isNarrow`: modo estrecho (< 900 px) vía `matchMedia`, con listener de
  *   cambios y limpieza al soltar el último suscriptor (readable).
  * - `pestanaHome`: pestaña activa del Home (`'descubrir' | 'favoritos' |
@@ -36,8 +34,6 @@ sidebarCollapsed.subscribe((valor) => {
     // sin storage disponible: el estado sigue vivo en memoria
   }
 });
-
-export const drawerOpen = writable<boolean>(false);
 
 /** T73: pestaña activa del Home, compartida con la barra inferior. */
 export const pestanaHome = writable<'descubrir' | 'favoritos' | 'historial'>('descubrir');

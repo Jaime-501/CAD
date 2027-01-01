@@ -6,12 +6,12 @@
    * lógica nueva: los 10 primeros registros, ya por recencia, sin agrupar.
    *
    * El clic replica el mapeo de `BarraLateral.alRetomar`: una resolución a la
-   * vez, mensaje de 4 s ("No se pudo retomar" / "Completado" / "Al día"). No
-   * hay borrado aquí (eso vive en el cajón de Historial).
+   * vez, mensaje de 4 s ("No se pudo retomar" / "Completado" / "Al día"). El
+   * ✕ de la tarjeta descarta de «Continuar viendo» con «Deshacer» (T107a).
    */
   import { onDestroy } from 'svelte';
   import type { models } from './api';
-  import { historial, historialEstado, proveedorDe } from './historial';
+  import { descartarContinuar, historial, historialEstado, proveedorDe } from './historial';
   import { retomar, type RetomarResultado } from './retomar';
   import { isNarrow } from './ui';
   import TarjetaContinuar from './TarjetaContinuar.svelte';
@@ -71,6 +71,12 @@
     if (!(clave in mensajes)) return;
     mensajes = Object.fromEntries(Object.entries(mensajes).filter(([k]) => k !== clave));
   }
+
+  /** T107a: ✕ de la tarjeta descarta de «Continuar viendo» (toast con Deshacer). */
+  function alQuitar(item: models.WatchProgress): void {
+    borrarMensaje(claveDe(item));
+    void descartarContinuar([item]);
+  }
 </script>
 
 {#if $isNarrow && $historial.length > 0}
@@ -85,6 +91,7 @@
         <TarjetaContinuar
           {item}
           onOpen={alRetomar}
+          onBorrar={alQuitar}
           resolviendo={resolviendoId === claveDe(item)}
           mensaje={mensajes[claveDe(item)] ?? ''}
         />

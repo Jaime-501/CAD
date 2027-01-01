@@ -13,6 +13,7 @@
 import {
   agruparPorSerie,
   claveDe,
+  clavesDe,
   formatearTiempo,
   fraccionProgreso,
   numeroDeEpisodio,
@@ -79,6 +80,20 @@ comprueba(
   'claveDe usa proveedorDe',
   claveDe(progreso({ episode_id: 'jkanime:naruto:special:5' })).provider,
   proveedorDe(progreso({ episode_id: 'jkanime:naruto:special:5' }))
+);
+
+// clavesDe: compone las claves de varios registros (lote de descarte).
+comprueba('clavesDe vacío', clavesDe([]), []);
+comprueba(
+  'clavesDe conserva orden e infiere provider',
+  clavesDe([
+    progreso({ provider: 'jkanime', anime_id: 'bleach' }),
+    progreso({ provider: '', anime_id: 'naruto', episode_id: 'animeav1:naruto:episode:1' }),
+  ]),
+  [
+    { provider: 'jkanime', anime_id: 'bleach' },
+    { provider: 'animeav1', anime_id: 'naruto' },
+  ]
 );
 
 // agruparPorSerie: vacío.
