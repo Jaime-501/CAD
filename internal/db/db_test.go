@@ -527,6 +527,34 @@ func TestDeleteEpisodeCerradoDevuelveErrCerrado(t *testing.T) {
 	}
 }
 
+func TestDeleteEpisodeProveedorVacioDesdeEpisodeID(t *testing.T) {
+	d := abrir(t, t.TempDir())
+	if _, err := d.sqlDB.Exec(`
+		INSERT INTO watch_progress (
+			anime_id, episode_id, provider, "current_time", total_duration,
+			is_watched, anime_title, cover_url, episode_number, updated_at
+		) VALUES
+			('bleach', 'jkanime:bleach:episode:1', '', 10, 100, 0, 'Bleach', '', 1, 100),
+			('bleach', 'animeav1:bleach:episode:1', '', 10, 100, 0, 'Bleach', '', 1, 100)`); err != nil {
+		t.Fatalf("INSERT legado: %v", err)
+	}
+
+	borrados, err := d.DeleteEpisode("jkanime", "bleach", "jkanime:bleach:episode:1")
+	if err != nil {
+		t.Fatalf("DeleteEpisode: %v", err)
+	}
+	if borrados != 1 {
+		t.Fatalf("borrados = %d; quería 1", borrados)
+	}
+	restantes, err := d.GetProgress("bleach")
+	if err != nil {
+		t.Fatalf("GetProgress: %v", err)
+	}
+	if len(restantes) != 1 || restantes[0].EpisodeID != "animeav1:bleach:episode:1" {
+		t.Errorf("restantes = %+v; solo debía quedar animeav1:bleach:episode:1", restantes)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Concurrencia (con -race).
 // ---------------------------------------------------------------------------

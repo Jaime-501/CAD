@@ -2,7 +2,6 @@ package db
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -18,14 +17,17 @@ import (
 // Ayudas.
 // ---------------------------------------------------------------------------
 
-// abrirDescartados monta un almacén de descartados en dir (no tiene Close: no
-// hay nada que cerrar).
+// abrirDescartados monta un almacén de descartados en dir y registra Close en
+// t.Cleanup para no dejar locks abiertos sobre t.TempDir() en Windows.
 func abrirDescartados(t *testing.T, dir string) *Descartados {
 	t.Helper()
 	d, err := OpenDescartados(dir)
 	if err != nil {
 		t.Fatalf("OpenDescartados(%q): %v", dir, err)
 	}
+	t.Cleanup(func() {
+		_ = d.Close()
+	})
 	return d
 }
 
@@ -73,16 +75,6 @@ func TestDescartadosInicialVacio(t *testing.T) {
 	if at, ok := d.DescartadoEn("jkanime", "bleach"); ok || at != 0 {
 		t.Errorf("DescartadoEn sobre vacío = (%d, %v); quería (0, false)", at, ok)
 	}
-
-	// Nada se escribe hasta que alguien descarta (mismo criterio que Open del
-	// historial y OpenFavorites).
-	entradas, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("ReadDir: %v", err)
-	}
-	if len(entradas) != 0 {
-		t.Errorf("entradas = %v; OpenDescartados no debe crear nada", entradas)
-	}
 }
 
 // ---------------------------------------------------------------------------
@@ -123,18 +115,12 @@ func TestDescartarNuevaYRepetidaActualizaSello(t *testing.T) {
 		t.Errorf("DismissedAt = %d; quería el sello nuevo", lista[0].DismissedAt)
 	}
 
-	// Persiste: el archivo existe, es JSON válido, indentado y con la entrada.
-	datos, err := os.ReadFile(filepath.Join(dir, nombreDescartados))
-	if err != nil {
-		t.Fatalf("ReadFile(continuar_descartados.json): %v", err)
+	// Persiste tras cerrar y reabrir SQLite.
+	if err := d.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
 	}
-	if !bytes.Contains(datos, []byte("\n    \"provider\"")) {
-		t.Errorf("el JSON debe ir indentado: %s", datos)
-	}
-	var enDisco []DescartadoRegistro
-	if err := json.Unmarshal(datos, &enDisco); err != nil {
-		t.Fatalf("continuar_descartados.json no es JSON válido: %v (%s)", err, datos)
-	}
+	reabierta := abrirDescartados(t, dir)
+	enDisco := reabierta.Listar()
 	if len(enDisco) != 1 || enDisco[0].Provider != "jkanime" ||
 		enDisco[0].AnimeID != "bleach" || enDisco[0].DismissedAt != 200 {
 		t.Errorf("en disco = %+v; quería el descarte con el sello nuevo", enDisco)
@@ -155,18 +141,12 @@ func TestDescartarSellaConRelojCuandoEsCero(t *testing.T) {
 	}
 }
 
-func TestDescartarNoReescribeSiElSelloNoCambia(t *testing.T) {
+func TestDescartarNoCambiaSiElSelloEsIgual(t *testing.T) {
 	dir := t.TempDir()
 	d := abrirDescartados(t, dir)
 	if _, err := d.Descartar("jkanime", "bleach", 100); err != nil {
 		t.Fatalf("1ª Descartar: %v", err)
 	}
-	ruta := filepath.Join(dir, nombreDescartados)
-	antes, err := os.ReadFile(ruta)
-	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
-	}
-	escriturasAntes := d.escrituras
 
 	nueva, err := d.Descartar("jkanime", "bleach", 100)
 	if err != nil {
@@ -175,15 +155,11 @@ func TestDescartarNoReescribeSiElSelloNoCambia(t *testing.T) {
 	if nueva {
 		t.Error("la clave ya existía: false")
 	}
-	if d.escrituras != escriturasAntes {
-		t.Errorf("escrituras = %d; con el mismo sello no debe reescribirse (antes %d)", d.escrituras, escriturasAntes)
+	if at, ok := d.DescartadoEn("jkanime", "bleach"); !ok || at != 100 {
+		t.Errorf("DescartadoEn = (%d, %v); quería (100, true)", at, ok)
 	}
-	despues, err := os.ReadFile(ruta)
-	if err != nil {
-		t.Fatalf("ReadFile tras el descarte repetido: %v", err)
-	}
-	if !bytes.Equal(antes, despues) {
-		t.Error("el archivo cambió con el mismo sello: no debe reescribirse")
+	if lista := d.Listar(); len(lista) != 1 {
+		t.Errorf("Listar = %+v; no debe duplicar la fila", lista)
 	}
 }
 
@@ -209,9 +185,6 @@ func TestDescartarValidaVacios(t *testing.T) {
 
 	if lista := d.Listar(); len(lista) != 0 {
 		t.Errorf("Listar = %+v; no debe guardarse nada inválido", lista)
-	}
-	if _, err := os.Stat(filepath.Join(dir, nombreDescartados)); !os.IsNotExist(err) {
-		t.Errorf("continuar_descartados.json no debe existir tras un descarte inválido (err=%v)", err)
 	}
 }
 
@@ -264,13 +237,7 @@ func TestRestaurarExistenteYInexistente(t *testing.T) {
 		t.Errorf("Listar = %+v; solo debe quedar naruto", lista)
 	}
 
-	// No existen ⇒ false y SIN reescribir el archivo.
-	ruta := filepath.Join(dir, nombreDescartados)
-	antes, err := os.ReadFile(ruta)
-	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
-	}
-	escriturasAntes := d.escrituras
+	// No existen ⇒ false y sin alterar el resto.
 	for _, caso := range []ClaveAnime{
 		{Provider: "jkanime", AnimeID: "bleach"},    // el que acaba de salir
 		{Provider: "jkanime", AnimeID: "one-piece"}, // nunca estuvo
@@ -284,24 +251,16 @@ func TestRestaurarExistenteYInexistente(t *testing.T) {
 			t.Errorf("Restaurar(%s/%s) = true; no existe tal descarte", caso.Provider, caso.AnimeID)
 		}
 	}
-	if d.escrituras != escriturasAntes {
-		t.Errorf("escrituras = %d; un Restaurar inexistente no debe reescribir (antes %d)",
-			d.escrituras, escriturasAntes)
-	}
-	despues, err := os.ReadFile(ruta)
-	if err != nil {
-		t.Fatalf("ReadFile tras los Restaurar fallidos: %v", err)
-	}
-	if !bytes.Equal(antes, despues) {
-		t.Error("el archivo cambió con Restaurar inexistente: no debe reescribirse")
+	if lista := d.Listar(); len(lista) != 1 || lista[0].AnimeID != "naruto" {
+		t.Errorf("Listar = %+v; Restaurar inexistente no debe alterar filas", lista)
 	}
 }
 
 // ---------------------------------------------------------------------------
-// Operaciones en bloque.
+// Operaciones en bloque y atomicidad transaccional.
 // ---------------------------------------------------------------------------
 
-func TestDescartarClavesLoteMixtoConUnaSolaEscritura(t *testing.T) {
+func TestDescartarClavesLoteMixtoYAtomico(t *testing.T) {
 	dir := t.TempDir()
 	d := abrirDescartados(t, dir)
 
@@ -310,7 +269,6 @@ func TestDescartarClavesLoteMixtoConUnaSolaEscritura(t *testing.T) {
 	if nueva, err := d.Descartar("jkanime", "bleach", 100); err != nil || !nueva {
 		t.Fatalf("Descartar previo = %v, %v", nueva, err)
 	}
-	escriturasAntes := d.escrituras
 
 	// Lote: existente + 2 nuevas + duplicada de una nueva + dos claves vacías.
 	nuevas, err := d.DescartarClaves([]ClaveAnime{
@@ -327,10 +285,6 @@ func TestDescartarClavesLoteMixtoConUnaSolaEscritura(t *testing.T) {
 	if nuevas != 2 {
 		t.Errorf("nuevas = %d; solo naruto y animeav1:bleach eran nuevas", nuevas)
 	}
-	if d.escrituras != escriturasAntes+1 {
-		t.Errorf("escrituras = %d; el lote entero debe persistirse con UNA escritura (antes %d)",
-			d.escrituras, escriturasAntes)
-	}
 
 	lista := d.Listar()
 	if len(lista) != 3 {
@@ -345,8 +299,7 @@ func TestDescartarClavesLoteMixtoConUnaSolaEscritura(t *testing.T) {
 		t.Errorf("la existente = (%d, %v); debía actualizar su sello a 500", at, ok)
 	}
 
-	// Un lote entero de claves ya descartadas con el mismo sello no reescribe.
-	escriturasAntes = d.escrituras
+	// Un lote entero de claves ya descartadas con el mismo sello devuelve 0 sin error.
 	nuevas, err = d.DescartarClaves([]ClaveAnime{
 		{Provider: "jkanime", AnimeID: "bleach"},
 		{Provider: "animeav1", AnimeID: "bleach"},
@@ -354,22 +307,39 @@ func TestDescartarClavesLoteMixtoConUnaSolaEscritura(t *testing.T) {
 	if err != nil || nuevas != 0 {
 		t.Fatalf("2º DescartarClaves = %d, %v; quería 0 sin error", nuevas, err)
 	}
-	if d.escrituras != escriturasAntes {
-		t.Error("sin cambios de sello el lote no debe reescribir el archivo")
-	}
 
-	// Lote vacío (solo claves ignoradas) tampoco escribe.
+	// Lote vacío (solo claves ignoradas) devuelve 0 sin error.
 	if nuevas, err := d.DescartarClaves([]ClaveAnime{{Provider: "", AnimeID: ""}}, 900); err != nil || nuevas != 0 {
 		t.Errorf("DescartarClaves vacío = %d, %v; quería 0 sin error", nuevas, err)
 	}
-	if d.escrituras != escriturasAntes {
-		t.Error("un lote vacío no debe reescribir el archivo")
-	}
 
+	// Atomicidad: un fallo en la segunda inserción revierte todo el lote.
+	if _, err := d.sqlDB.Exec(`
+		CREATE TRIGGER trg_fail_descartar_lote
+		BEFORE INSERT ON continuar_descartados
+		WHEN NEW.anime_id = 'falla'
+		BEGIN
+			SELECT RAISE(ABORT, 'fallo simulado');
+		END;`); err != nil {
+		t.Fatalf("crear trigger: %v", err)
+	}
+	_, err = d.DescartarClaves([]ClaveAnime{
+		{Provider: "jkanime", AnimeID: "no-debe-quedar"},
+		{Provider: "jkanime", AnimeID: "falla"},
+	}, 999)
+	if err == nil {
+		t.Fatal("DescartarClaves debía fallar con el trigger activo")
+	}
+	if _, ok := d.DescartadoEn("jkanime", "no-debe-quedar"); ok {
+		t.Error("la transacción debía hacer rollback: no-debe-quedar no debe persistir")
+	}
+	if lista := d.Listar(); len(lista) != 3 {
+		t.Errorf("Listar = %+v; un lote fallido no debe dejar cambios parciales", lista)
+	}
 	sinTemporales(t, dir)
 }
 
-func TestRestaurarClavesLoteMixtoConUnaSolaEscritura(t *testing.T) {
+func TestRestaurarClavesLoteMixtoYAtomico(t *testing.T) {
 	dir := t.TempDir()
 	d := abrirDescartados(t, dir)
 	for _, c := range []ClaveAnime{
@@ -382,7 +352,6 @@ func TestRestaurarClavesLoteMixtoConUnaSolaEscritura(t *testing.T) {
 			t.Fatalf("Descartar(%s): %v", c.AnimeID, err)
 		}
 	}
-	escriturasAntes := d.escrituras
 
 	// Dos existentes + una duplicada + una vacía + una inexistente.
 	quitados, err := d.RestaurarClaves([]ClaveAnime{
@@ -398,46 +367,52 @@ func TestRestaurarClavesLoteMixtoConUnaSolaEscritura(t *testing.T) {
 	if quitados != 2 {
 		t.Errorf("quitados = %d; solo bleach de jkanime y de animeav1", quitados)
 	}
-	if d.escrituras != escriturasAntes+1 {
-		t.Errorf("escrituras = %d; el lote debe persistirse con UNA escritura (antes %d)",
-			d.escrituras, escriturasAntes)
-	}
 	restante := clavesDeListar(d.Listar())
 	esperado := []string{"jkanime:naruto", "jkanime:one-piece"}
 	if len(restante) != 2 || restante[0] != esperado[0] || restante[1] != esperado[1] {
 		t.Errorf("Listar = %v; quería %v", restante, esperado)
 	}
 
-	// Un lote sin ninguna entrada existente no reescribe.
-	escriturasAntes = d.escrituras
+	// Un lote sin ninguna entrada existente devuelve 0 sin error.
 	if quitados, err := d.RestaurarClaves([]ClaveAnime{{Provider: "jkanime", AnimeID: "nunca"}}); err != nil || quitados != 0 {
 		t.Errorf("RestaurarClaves inexistente = %d, %v; quería 0 sin error", quitados, err)
 	}
-	if d.escrituras != escriturasAntes {
-		t.Error("sin entradas que quitar no debe reescribirse el archivo")
+
+	// Atomicidad: un fallo al borrar la segunda entrada revierte el borrado de la primera.
+	if _, err := d.sqlDB.Exec(`
+		CREATE TRIGGER trg_fail_restaurar_lote
+		BEFORE DELETE ON continuar_descartados
+		WHEN OLD.anime_id = 'one-piece'
+		BEGIN
+			SELECT RAISE(ABORT, 'fallo simulado');
+		END;`); err != nil {
+		t.Fatalf("crear trigger: %v", err)
+	}
+	_, err = d.RestaurarClaves([]ClaveAnime{
+		{Provider: "jkanime", AnimeID: "naruto"},
+		{Provider: "jkanime", AnimeID: "one-piece"},
+	})
+	if err == nil {
+		t.Fatal("RestaurarClaves debía fallar con el trigger activo")
+	}
+	restante = clavesDeListar(d.Listar())
+	if len(restante) != 2 || restante[0] != esperado[0] || restante[1] != esperado[1] {
+		t.Errorf("Listar tras rollback = %v; quería %v sin cambios parciales", restante, esperado)
 	}
 	sinTemporales(t, dir)
 }
 
 // ---------------------------------------------------------------------------
-// Vaciar.
+// Vaciar y Close.
 // ---------------------------------------------------------------------------
 
 func TestVaciarConEntradasYSinEllas(t *testing.T) {
 	dir := t.TempDir()
 	d := abrirDescartados(t, dir)
 
-	// Sin entradas: 0 sin error y sin crear el archivo.
+	// Sin entradas: 0 sin error.
 	if n, err := d.Vaciar(); err != nil || n != 0 {
 		t.Fatalf("Vaciar vacío = %d, %v; quería 0 sin error", n, err)
-	}
-	escriturasAntes := d.escrituras
-	entradas, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatalf("ReadDir: %v", err)
-	}
-	if len(entradas) != 0 {
-		t.Errorf("entradas = %v; Vaciar sin entradas no debe escribir", entradas)
 	}
 
 	for _, c := range []ClaveAnime{
@@ -460,28 +435,81 @@ func TestVaciarConEntradasYSinEllas(t *testing.T) {
 	if lista := d.Listar(); lista == nil || len(lista) != 0 {
 		t.Errorf("Listar tras Vaciar = %#v; quería vacío no nil", lista)
 	}
-	if d.escrituras != escriturasAntes+3+1 {
-		t.Errorf("escrituras = %d; 3 descartes + 1 vaciado", d.escrituras)
-	}
 
-	// Repetir: 0 sin reescribir.
-	escriturasAntes = d.escrituras
+	// Repetir: 0 sin error.
 	if n, err := d.Vaciar(); err != nil || n != 0 {
 		t.Errorf("Vaciar repetido = %d, %v; quería 0 sin error", n, err)
 	}
-	if d.escrituras != escriturasAntes {
-		t.Error("Vaciar sin entradas no debe reescribir")
-	}
 
-	// Y queda vacío en disco.
-	datos, err := os.ReadFile(filepath.Join(dir, nombreDescartados))
-	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
+	// Y persiste vacío tras reabrir.
+	if err := d.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
 	}
-	if string(bytes.TrimSpace(datos)) != "[]" {
-		t.Errorf("en disco = %q; tras Vaciar quería una lista vacía", datos)
+	reabierta := abrirDescartados(t, dir)
+	if lista := reabierta.Listar(); len(lista) != 0 {
+		t.Errorf("en disco = %+v; tras Vaciar quería una lista vacía", lista)
 	}
 	sinTemporales(t, dir)
+}
+
+func TestDescartadosCerradoDevuelveErrCerrado(t *testing.T) {
+	d := abrirDescartados(t, t.TempDir())
+	if _, err := d.Descartar("jkanime", "bleach", 100); err != nil {
+		t.Fatalf("Descartar: %v", err)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	// Close idempotente.
+	if err := d.Close(); err != nil {
+		t.Fatalf("2º Close: %v", err)
+	}
+
+	if _, err := d.Descartar("jkanime", "naruto", 200); !errors.Is(err, ErrCerrado) {
+		t.Errorf("Descartar tras Close = %v; quería ErrCerrado", err)
+	}
+	if _, err := d.DescartarClaves([]ClaveAnime{{Provider: "jkanime", AnimeID: "naruto"}}, 200); !errors.Is(err, ErrCerrado) {
+		t.Errorf("DescartarClaves tras Close = %v; quería ErrCerrado", err)
+	}
+	if _, err := d.Restaurar("jkanime", "bleach"); !errors.Is(err, ErrCerrado) {
+		t.Errorf("Restaurar tras Close = %v; quería ErrCerrado", err)
+	}
+	if _, err := d.RestaurarClaves([]ClaveAnime{{Provider: "jkanime", AnimeID: "bleach"}}); !errors.Is(err, ErrCerrado) {
+		t.Errorf("RestaurarClaves tras Close = %v; quería ErrCerrado", err)
+	}
+	if _, err := d.Vaciar(); !errors.Is(err, ErrCerrado) {
+		t.Errorf("Vaciar tras Close = %v; quería ErrCerrado", err)
+	}
+	if at, ok := d.DescartadoEn("jkanime", "bleach"); ok || at != 0 {
+		t.Errorf("DescartadoEn tras Close = (%d, %v); quería (0, false)", at, ok)
+	}
+	if lista := d.Listar(); lista == nil || len(lista) != 0 {
+		t.Errorf("Listar tras Close = %#v; quería slice vacío no nil", lista)
+	}
+}
+
+func TestDBDescartadosComparteConexionYCloseEsNoOp(t *testing.T) {
+	base := abrir(t, t.TempDir())
+	desc := base.Descartados()
+
+	// Close de la vista no debe cerrar la base padre.
+	if err := desc.Close(); err != nil {
+		t.Fatalf("desc.Close(): %v", err)
+	}
+	if nueva, err := desc.Descartar("jkanime", "bleach", 123); err != nil || !nueva {
+		t.Fatalf("Descartar tras vista.Close() = %v, %v", nueva, err)
+	}
+	if err := base.SaveProgress(progreso("bleach", "jkanime:bleach:episode:1")); err != nil {
+		t.Fatalf("SaveProgress tras vista.Close(): %v", err)
+	}
+
+	// Cerrar la base padre sí cierra la vista.
+	if err := base.Close(); err != nil {
+		t.Fatalf("base.Close(): %v", err)
+	}
+	if _, err := desc.Descartar("jkanime", "naruto", 456); !errors.Is(err, ErrCerrado) {
+		t.Errorf("Descartar tras base.Close() = %v; quería ErrCerrado", err)
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -549,6 +577,9 @@ func TestDescartadosPersistenTrasReabrir(t *testing.T) {
 	if ok, err := primera.Restaurar("jkanime", "bleach"); err != nil || !ok {
 		t.Fatalf("Restaurar = %v, %v", ok, err)
 	}
+	if err := primera.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
 
 	segunda := abrirDescartados(t, dir)
 	restante := clavesDeListar(segunda.Listar())
@@ -567,16 +598,13 @@ func TestDescartadosPersistenTrasReabrir(t *testing.T) {
 
 func TestDescartadosArchivoCorruptoSeRenombraABakYEmpiezaVacio(t *testing.T) {
 	dir := t.TempDir()
-	ruta := filepath.Join(dir, nombreDescartados)
-	basura := []byte("{esto no es un array de descartes, ")
+	ruta := filepath.Join(dir, NombreArchivoDB)
+	basura := []byte("esto no es una base de datos SQLite válida")
 	if err := os.WriteFile(ruta, basura, 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
 
-	d, err := OpenDescartados(dir)
-	if err != nil {
-		t.Fatalf("unos descartados corruptos NO deben impedir abrir: %v", err)
-	}
+	d := abrirDescartados(t, dir)
 	if lista := d.Listar(); lista == nil || len(lista) != 0 {
 		t.Errorf("Listar = %#v; un corrupto empieza vacío (no nil)", lista)
 	}
@@ -591,36 +619,25 @@ func TestDescartadosArchivoCorruptoSeRenombraABakYEmpiezaVacio(t *testing.T) {
 		t.Errorf(".bak = %q; quería la basura original (%q)", leido, basura)
 	}
 
-	// Y al descartar se crea uno nuevo válido.
+	// Y al descartar se guarda en la base nueva.
 	if nueva, err := d.Descartar("jkanime", "bleach", 1); err != nil || !nueva {
 		t.Fatalf("Descartar tras el respaldo = %v, %v", nueva, err)
 	}
-	datos, err := os.ReadFile(ruta)
-	if err != nil {
-		t.Fatalf("ReadFile del archivo nuevo: %v", err)
+	if err := d.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
 	}
-	var nuevos []DescartadoRegistro
-	if err := json.Unmarshal(datos, &nuevos); err != nil {
-		t.Fatalf("continuar_descartados.json nuevo no es JSON válido: %v (%s)", err, datos)
-	}
-	if len(nuevos) != 1 || claveDescartado(nuevos[0].Provider, nuevos[0].AnimeID) != "jkanime:bleach" {
-		t.Errorf("nuevos = %+v; quería el descarte recién guardado", nuevos)
-	}
-	sinTemporales(t, dir)
 
-	// Reabrir el ya reparado sigue funcionando sin crear otro .bak.
-	segunda, err := OpenDescartados(dir)
-	if err != nil {
-		t.Fatalf("2ª OpenDescartados: %v", err)
-	}
-	if lista := segunda.Listar(); len(lista) != 1 {
+	// Reabrir el ya reparado sigue funcionando y conserva el descarte.
+	segunda := abrirDescartados(t, dir)
+	if lista := segunda.Listar(); len(lista) != 1 || claveDescartado(lista[0].Provider, lista[0].AnimeID) != "jkanime:bleach" {
 		t.Errorf("Listar = %+v; quería el descarte guardado tras la reparación", lista)
 	}
+	sinTemporales(t, dir)
 }
 
 // TestDescartadosConcurrentes: la UI descarta y restaura mientras pinta
-// Continuar. Con -race no debe aparecer ninguna carrera y el archivo debe
-// quedar íntegro.
+// Continuar. Con -race no debe aparecer ninguna carrera y la base SQLite debe
+// quedar íntegra.
 func TestDescartadosConcurrentes(t *testing.T) {
 	dir := t.TempDir()
 	d := abrirDescartados(t, dir)
@@ -669,7 +686,7 @@ func TestDescartadosConcurrentes(t *testing.T) {
 			}
 		}(g)
 	}
-	// Peleas por la MISMA clave: el mutex debe serializarlas sin duplicarla.
+	// Peleas por la MISMA clave: el mutex y SQLite deben serializarlas sin duplicarla.
 	for g := 0; g < peleadores; g++ {
 		wg.Add(1)
 		go func(g int) {
@@ -732,8 +749,11 @@ func TestDescartadosConcurrentes(t *testing.T) {
 	if len(lista) != esperados {
 		t.Fatalf("Listar = %d descartes; esperaba %d (se han perdido Descartar)", len(lista), esperados)
 	}
+	if err := d.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
 
-	// El archivo en disco está íntegro: se reabre y vuelve a parsear.
+	// La base en disco está íntegra: se reabre y devuelve el mismo total.
 	reabierta := abrirDescartados(t, dir)
 	if enDisco := reabierta.Listar(); len(enDisco) != esperados {
 		t.Errorf("en disco = %d descartes; esperaba %d", len(enDisco), esperados)

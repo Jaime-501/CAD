@@ -106,6 +106,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T117 | Build Windows `miapp.exe` (`Frameless`), documentación y cierre v1.7.0 (regla T90) | T116 |
 | [x] | T118a | Diagnóstico de solo lectura para acoplar `origin/main` sobre `feature/tipo-historial` (`docs/investigacion/integracion_main.md`) | — |
 | [x] | T118b | Rama `integracion/v1.8.0` y merge verde de `origin/main` (SQLite + temas + serie Historial) | T118a |
+| [x] | T118c | Descartados en SQLite (esquema v1→v2), apertura única en `Nucleo` y bindings regenerados | T118b |
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 
@@ -148,6 +149,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
   - Scripts UI: `verificar_ui.mjs` y `a11y_auditoria.mjs` quedaron **como en `origin/main`** (pendiente reconciliar modo `historial`, adaptaciones T107b y `LAUNCH_OPTS` en T118e). `docs/investigacion/ui/verif_t107/**` (4 JSON) borrados.
   - Docs/config: base `origin/main`, `wails.json` = `1.8.0`, fichas locales `T99–T108`, `T101b`, `T103a`, `T103b`, `T107a`, `T107b` movidas a `L*` en `tareas/archivo/`, `docs/PROGRESO_v1.6.md` local movido a `docs/PROGRESO_v1.8.md`.
   - Compuerta verde: `gofmt -l .` vacío (18 `.go` normalizados de CRLF a LF), `go vet ./...` y `-tags integration` limpios, `CGO_ENABLED=0 go build ./...` OK, `go test -race -count=1 ./...` OK (**496** `--- PASS`, 0 FAIL), `npm run check` 0/0, `npm run build` OK, 7 tests `.ts` OK (**343** comprobaciones). Sin push.
+- **Descartados en SQLite v2 y bindings (T118c)**: `internal/db/migrations.go` sube `EsquemaActual = 2` (`continuar_descartados` + `idx_continuar_descartados_dismissed_at`, migración v0→v1→v2 y v1→v2 transaccional); `internal/db/repository_descartados.go` (nuevo) porta `Descartados` a SQLite (`(*DB).Descartados()` vista compartida con `Close` no-op + `OpenDescartados` propietario, `ErrCerrado` tras `Close`, lotes en una transacción); `internal/db/descartados.go` conserva solo tipos y helpers puros (`DescartadoRegistro`, `ClaveAnime`, `claveDescartado`, `clavesValidas`); `internal/app/nucleo.go` usa una única apertura `db.Open` (`n.descartados = almacen.Descartados()`). `importer.go` intacto (no se migra `continuar_descartados.json`). `wails generate module` ejecutado sin diff en `frontend/wailsjs/**`. Tests nuevos top-level (+4, 496 → **500** `--- PASS`, 0 FAIL): `TestMigracionV1AV2ConservaDatos` (`migrations_test.go`, +2 subtests de constraints), `TestDescartadosCerradoDevuelveErrCerrado` y `TestDBDescartadosComparteConexionYCloseEsNoOp` (`descartados_test.go`, lotes verificados con rollback por trigger SQLite), `TestDeleteEpisodeProveedorVacioDesdeEpisodeID` (`db_test.go`). `npm run check` 0/0, `npm run build` OK, 7 tests `.ts` OK (**343** comprobaciones). Sin commit ni push.
 
 ## Pendientes activos
 

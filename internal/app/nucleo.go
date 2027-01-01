@@ -164,12 +164,11 @@ type Nucleo struct {
 	// abra (antes de arrancar, fallo de apertura o núcleo sin directorio de
 	// datos). Se cierra junto con historial al llamar a h.Close() en Cerrar().
 	favoritos *db.Favorites
-	// descartados se abre en arrancar con db.OpenDescartados sobre el MISMO
-	// directorio que el historial y los favoritos (T105); nil mientras no
-	// abra (antes de arrancar, fallo de apertura o núcleo sin directorio de
-	// datos). Con nil, Continuar se comporta como antes de T105. Tampoco se
-	// cierra en cerrar: db.Descartados no tiene Close (cada operación ya
-	// escribió a disco).
+	// descartados comparte la misma conexión *sql.DB que historial y favoritos
+	// (T118c), obtenida de una única llamada a db.Open en Arrancar; nil
+	// mientras no abra (antes de arrancar, fallo de apertura o núcleo sin
+	// directorio de datos). Con nil, Continuar se comporta sin descartes. Se
+	// cierra junto con historial al llamar a h.Close() en Cerrar().
 	descartados *db.Descartados
 	// cacheSQL es la caché persistente L2 (SQLite http_cache) sobre la misma
 	// conexión *sql.DB que historial y favoritos (T103/T104). nil mientras no
@@ -270,19 +269,13 @@ func (n *Nucleo) Arrancar(emis Emisor) error {
 	n.cacheLocal.Arrancar()
 
 	if almacen, err := db.Open(n.rutaHistorial); err != nil {
-		slog.Warn("la app sigue sin base de datos local (historial, favoritos y caché L2 desactivados)", "err", err)
+		slog.Warn("la app sigue sin base de datos local (historial, favoritos, descartes y caché L2 desactivados)", "err", err)
 	} else {
 		n.mu.Lock()
 		n.historial = almacen
 		n.favoritos = almacen.Favorites()
+		n.descartados = almacen.Descartados()
 		n.cacheSQL = almacen.Cache()
-		n.mu.Unlock()
-	}
-	if desc, err := db.OpenDescartados(n.rutaHistorial); err != nil {
-		slog.Warn("la app sigue sin descartes de Continuar", "err", err)
-	} else {
-		n.mu.Lock()
-		n.descartados = desc
 		n.mu.Unlock()
 	}
 

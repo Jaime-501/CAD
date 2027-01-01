@@ -72,10 +72,10 @@ func TestAbrirSQLiteConfiguraPragmasObligatorios(t *testing.T) {
 	}
 }
 
-func TestMigracionesCreanTablasIndicesYUserVersion1(t *testing.T) {
+func TestMigracionesCreanTablasIndicesYUserVersion2(t *testing.T) {
 	sqlDB := abrirSQLitePrueba(t, t.TempDir())
 
-	tablas := []string{"app_meta", "watch_progress", "favorites", "http_cache"}
+	tablas := []string{"app_meta", "watch_progress", "favorites", "http_cache", "continuar_descartados"}
 	for _, nombre := range tablas {
 		var n int
 		if err := sqlDB.QueryRow(
@@ -93,6 +93,7 @@ func TestMigracionesCreanTablasIndicesYUserVersion1(t *testing.T) {
 		"idx_watch_progress_provider_anime_recency",
 		"idx_favorites_added_at",
 		"idx_http_cache_expires_at",
+		"idx_continuar_descartados_dismissed_at",
 	}
 	for _, nombre := range indices {
 		var n int
@@ -110,11 +111,67 @@ func TestMigracionesCreanTablasIndicesYUserVersion1(t *testing.T) {
 	if err := sqlDB.QueryRow("PRAGMA user_version;").Scan(&version); err != nil {
 		t.Fatalf("PRAGMA user_version: %v", err)
 	}
-	if EsquemaActual != 1 {
-		t.Fatalf("EsquemaActual = %d; esperado 1", EsquemaActual)
+	if EsquemaActual != 2 {
+		t.Fatalf("EsquemaActual = %d; esperado 2", EsquemaActual)
 	}
 	if version != EsquemaActual {
 		t.Errorf("user_version = %d; esperado %d", version, EsquemaActual)
+	}
+}
+
+func TestMigracionV1AV2ConservaDatos(t *testing.T) {
+	dir := t.TempDir()
+	ruta := filepath.Join(dir, NombreArchivoDB)
+	v1DB, err := sql.Open("sqlite", ruta)
+	if err != nil {
+		t.Fatalf("sql.Open v1: %v", err)
+	}
+	if err := aplicarEsquemaV1(v1DB); err != nil {
+		_ = v1DB.Close()
+		t.Fatalf("aplicarEsquemaV1: %v", err)
+	}
+	for _, s := range []string{
+		`INSERT INTO app_meta (key, value, updated_at) VALUES ('json_migrated_v1', 'true', 100)`,
+		`INSERT INTO watch_progress (anime_id, episode_id, provider, "current_time", total_duration, is_watched, anime_title, cover_url, episode_number, updated_at)
+			VALUES ('bleach', 'jkanime:1', 'jkanime', 42.5, 100, 0, 'Bleach', 'http://img/b.jpg', 1, 200)`,
+		`INSERT INTO favorites (provider, anime_id, title, cover_url, added_at)
+			VALUES ('animeav1', 'naruto', 'Naruto', 'http://img/n.jpg', 300)`,
+	} {
+		if _, err := v1DB.Exec(s); err != nil {
+			_ = v1DB.Close()
+			t.Fatalf("INSERT en base v1: %v", err)
+		}
+	}
+	if err := v1DB.Close(); err != nil {
+		t.Fatalf("cerrar base v1: %v", err)
+	}
+
+	// Reabrir con abrirSQLite debe migrar v1 → v2 sin perder filas.
+	sqlDB := abrirSQLitePrueba(t, dir)
+
+	var version int
+	if err := sqlDB.QueryRow("PRAGMA user_version;").Scan(&version); err != nil {
+		t.Fatalf("PRAGMA user_version: %v", err)
+	}
+	if version != 2 {
+		t.Errorf("user_version = %d; esperado 2 tras migrar v1 → v2", version)
+	}
+	var n int
+	if err := sqlDB.QueryRow(
+		"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'continuar_descartados'",
+	).Scan(&n); err != nil || n != 1 {
+		t.Errorf("tabla continuar_descartados no creada tras migración v1→v2 (n=%d, err=%v)", n, err)
+	}
+	if err := sqlDB.QueryRow(
+		"SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_continuar_descartados_dismissed_at'",
+	).Scan(&n); err != nil || n != 1 {
+		t.Errorf("índice idx_continuar_descartados_dismissed_at no creado tras migración v1→v2 (n=%d, err=%v)", n, err)
+	}
+	if err := sqlDB.QueryRow("SELECT COUNT(*) FROM watch_progress WHERE anime_id = 'bleach'").Scan(&n); err != nil || n != 1 {
+		t.Errorf("watch_progress perdió la fila de bleach (n=%d, err=%v)", n, err)
+	}
+	if err := sqlDB.QueryRow("SELECT COUNT(*) FROM favorites WHERE anime_id = 'naruto'").Scan(&n); err != nil || n != 1 {
+		t.Errorf("favorites perdió la fila de naruto (n=%d, err=%v)", n, err)
 	}
 }
 
@@ -209,7 +266,7 @@ func TestMigracionesRechazanUserVersionFutura(t *testing.T) {
 	if err == nil {
 		t.Fatal("abrirSQLite no devolvió error con user_version 99")
 	}
-	esperado := "versión de esquema SQLite 99 no soportada (máxima 1)"
+	esperado := "versión de esquema SQLite 99 no soportada (máxima 2)"
 	if !strings.Contains(err.Error(), esperado) {
 		t.Errorf("error = %q; esperado que contenga %q", err.Error(), esperado)
 	}
@@ -321,6 +378,14 @@ func TestConstraintsDeTablasSQLite(t *testing.T) {
 		{
 			nombre:    "http_cache kind inválido",
 			sentencia: `INSERT INTO http_cache (cache_key, kind, provider, payload, expires_at, updated_at) VALUES ('k', 'video', 'jkanime', '[]', 1, 1)`,
+		},
+		{
+			nombre:    "continuar_descartados provider vacío",
+			sentencia: `INSERT INTO continuar_descartados (provider, anime_id, dismissed_at) VALUES ('', 'bleach', 1)`,
+		},
+		{
+			nombre:    "continuar_descartados anime_id vacío",
+			sentencia: `INSERT INTO continuar_descartados (provider, anime_id, dismissed_at) VALUES ('jkanime', '', 1)`,
 		},
 	}
 	for _, caso := range casos {
