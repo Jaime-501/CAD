@@ -109,6 +109,17 @@ func TestSearchRutaYResultados(t *testing.T) {
 		t.Fatalf("resultados = %d, quería 11 (los del fixture)", len(got))
 	}
 
+	// Recuento exacto por tipo: results[].category.slug tras el devalue
+	// (T101: series 5, movie 4, special 1, ova 1; total 11).
+	tipos := map[string]int{}
+	for _, r := range got {
+		tipos[r.Type]++
+	}
+	if tipos["series"] != 5 || tipos["movie"] != 4 || tipos["special"] != 1 ||
+		tipos["ova"] != 1 || tipos["ona"] != 0 || tipos[""] != 0 {
+		t.Errorf("tipos = %v, quería series=5 movie=4 special=1 ova=1 (total 11)", tipos)
+	}
+
 	// id = slug del sitio (results[].id es string y solo sirve de portada),
 	// nunca derivado del título.
 	primero := got[0]

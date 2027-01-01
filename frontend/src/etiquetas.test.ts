@@ -17,6 +17,7 @@ import {
   etiquetaFuente,
   etiquetaIdioma,
   etiquetaTipo,
+  etiquetaTipoTarjeta,
   fuentesVisibles,
   ordenReproduccion,
 } from './etiquetas';
@@ -101,15 +102,33 @@ comprueba(
   [false, false]
 );
 
-// etiquetaTipo: valores crudos de los dos proveedores → texto amable.
-comprueba('etiquetaTipo tv-anime (AnimeAV1)', etiquetaTipo('tv-anime'), 'TV');
-comprueba('etiquetaTipo series (JKAnime)', etiquetaTipo('series'), 'Serie');
+// etiquetaTipo: vocabulario normalizado de T101 → texto amable. Las cadenas
+// no reconocidas se devuelven tal cual (comportamiento heredado).
+comprueba('etiquetaTipo series', etiquetaTipo('series'), 'Serie');
 comprueba('etiquetaTipo movie', etiquetaTipo('movie'), 'Película');
-comprueba('etiquetaTipo pelicula (AnimeAV1)', etiquetaTipo('pelicula'), 'Película');
-comprueba('etiquetaTipo especial', etiquetaTipo('especial'), 'Especial');
+comprueba('etiquetaTipo ova', etiquetaTipo('ova'), 'OVA');
+comprueba('etiquetaTipo ona', etiquetaTipo('ona'), 'ONA');
+comprueba('etiquetaTipo special', etiquetaTipo('special'), 'Especial');
 comprueba('etiquetaTipo unknown', etiquetaTipo('unknown'), '');
 comprueba('etiquetaTipo vacío', etiquetaTipo(''), '');
+comprueba('etiquetaTipo recorta espacios', etiquetaTipo('  series  '), 'Serie');
 comprueba('etiquetaTipo desconocido se respeta', etiquetaTipo('web'), 'web');
+comprueba('etiquetaTipo tv-anime ya no se mapea', etiquetaTipo('tv-anime'), 'tv-anime');
+comprueba('etiquetaTipo pelicula ya no se mapea', etiquetaTipo('pelicula'), 'pelicula');
+
+// etiquetaTipoTarjeta (T102): solo los tipos con texto; vacío/unknown/no
+// reconocido → '' (la tarjeta no pinta insignia).
+comprueba('etiquetaTipoTarjeta series', etiquetaTipoTarjeta('series'), 'Serie');
+comprueba('etiquetaTipoTarjeta movie', etiquetaTipoTarjeta('movie'), 'Película');
+comprueba('etiquetaTipoTarjeta ova', etiquetaTipoTarjeta('ova'), 'OVA');
+comprueba('etiquetaTipoTarjeta ona', etiquetaTipoTarjeta('ona'), 'ONA');
+comprueba('etiquetaTipoTarjeta special', etiquetaTipoTarjeta('special'), 'Especial');
+comprueba('etiquetaTipoTarjeta unknown', etiquetaTipoTarjeta('unknown'), '');
+comprueba('etiquetaTipoTarjeta vacío', etiquetaTipoTarjeta(''), '');
+comprueba('etiquetaTipoTarjeta desconocido', etiquetaTipoTarjeta('web'), '');
+comprueba('etiquetaTipoTarjeta tv-anime ya no se mapea', etiquetaTipoTarjeta('tv-anime'), '');
+comprueba('etiquetaTipoTarjeta pelicula ya no se mapea', etiquetaTipoTarjeta('pelicula'), '');
+comprueba('etiquetaTipoTarjeta mayúsculas y espacios', etiquetaTipoTarjeta('  ONA '), 'ONA');
 
 // T63 — clasificación por TIPO (nunca por nombre): principal = hls/mp4,
 // extra = iframe.

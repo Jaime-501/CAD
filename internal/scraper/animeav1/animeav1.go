@@ -155,9 +155,28 @@ func resultadosAnime(datos map[string]any) ([]models.Anime, error) {
 			Title:    titulo,
 			CoverURL: portada(obj["id"]),
 			Provider: providerName,
+			Type:     tipoAnime(obj),
 		})
 	}
 	return out, nil
+}
+
+// tipoAnime lee el tipo de obra de un resultado del __data.json. Tras el
+// desempaquetado devalue, category es el objeto de categoría del sitio:
+// results y las secciones del catálogo traen slug ("tv-anime", "pelicula",
+// "ova", "ona", "especial") y latestMedia trae {id,name} sin slug, así que se
+// usa slug primero y name como respaldo ("TV Anime", "ONA"). Es tolerante:
+// category ausente, de otro tipo o sin datos legibles deja "" (el listado no
+// informa del tipo), nunca error ni descarte del item.
+func tipoAnime(obj map[string]any) string {
+	categoria, _ := obj["category"].(map[string]any)
+	if categoria == nil {
+		return ""
+	}
+	if slug := textoDe(categoria["slug"]); slug != "" {
+		return models.NormalizeType(slug)
+	}
+	return models.NormalizeType(textoDe(categoria["name"]))
 }
 
 // portada arma la URL de la portada a partir del id numérico del sitio, que

@@ -48,13 +48,17 @@ type directorioPagina struct {
 	Data []directorioItem `json:"data"`
 }
 
-// directorioItem es un anime del listado del directorio. Solo se usan slug,
-// title e image; los demás campos del sitio (id, synopsis, studios, type,
-// status, url, estado, tipo, base64_id, short_title) se ignoran.
+// directorioItem es un anime del listado del directorio. Se usan slug,
+// title, image y el tipo de obra: el sitio lo publica en "tipo" (español,
+// p. ej. "Serie"/"ONA") y en "type" (código, p. ej. "TV"/"ONA"); se prefiere
+// "tipo" y "type" queda como respaldo (T101). Los demás campos del sitio (id,
+// synopsis, studios, status, url, estado, base64_id, short_title) se ignoran.
 type directorioItem struct {
 	Slug  string `json:"slug"`
 	Title string `json:"title"`
 	Image string `json:"image"`
+	Tipo  string `json:"tipo"`
+	Type  string `json:"type"`
 }
 
 // Home devuelve las secciones del Home de JKAnime, en este orden:
@@ -194,6 +198,7 @@ func (j *JkAnime) parseEmision(ctx context.Context, doc *goquery.Document, base 
 			Title:    titulo,
 			CoverURL: absoluta(base, strings.TrimSpace(item.Image)),
 			Provider: providerName,
+			Type:     models.NormalizeType(tipoDirectorio(item)),
 		})
 	}
 	return out, nil
@@ -230,9 +235,54 @@ func (j *JkAnime) parseRecientes(ctx context.Context, doc *goquery.Document, bas
 			Title:    titulo,
 			CoverURL: absoluta(base, strings.TrimSpace(img.AttrOr("src", ""))),
 			Provider: providerName,
+			Type:     models.NormalizeType(tipoReciente(s)),
 		})
 	})
 	return out, nil
+}
+
+// tipoDirectorio devuelve el tipo crudo del JSON del directorio: "tipo"
+// (español) manda y "type" (código) es el respaldo. Tolerante: un campo
+// ausente o en blanco deja "".
+func tipoDirectorio(item directorioItem) string {
+	if tipo := strings.TrimSpace(item.Tipo); tipo != "" {
+		return tipo
+	}
+	return strings.TrimSpace(item.Type)
+}
+
+// tipoReciente lee el tipo crudo de una tarjeta de la portada:
+// <div class="card-info"><p class="badge finished">…</p><p class="badge OVA"> OVA </p></div>.
+// Se elige el badge cuya clase es uno de los códigos de tipo del sitio
+// (TV, ONA, OVA, Movie, Special): así se descartan los badges de estado
+// ("finished", "currently", "notyet"). Del badge elegido se usa el texto
+// visible ("Serie", "Pelicula", "OVA", "ONA", "Especial") y, si viniera
+// vacío, la clase inglesa de respaldo ("TV", "Movie", "OVA", "ONA",
+// "Special"). Sin badge de tipo devuelve "" (la tarjeta no informa del tipo).
+func tipoReciente(s *goquery.Selection) string {
+	var crudo string
+	s.Parent().Find(".card-info p.badge").EachWithBreak(func(_ int, badge *goquery.Selection) bool {
+		clase := strings.TrimSpace(strings.TrimPrefix(badge.AttrOr("class", ""), "badge"))
+		if !esClaseDeTipo(clase) {
+			return true
+		}
+		crudo = strings.TrimSpace(badge.Text())
+		if crudo == "" {
+			crudo = clase
+		}
+		return false
+	})
+	return crudo
+}
+
+// esClaseDeTipo reconoce las clases con las que la portada pinta el tipo de
+// obra; los estados ("finished", "currently", "notyet") quedan fuera.
+func esClaseDeTipo(clase string) bool {
+	switch strings.ToLower(clase) {
+	case "tv", "ona", "ova", "movie", "special":
+		return true
+	}
+	return false
 }
 
 // dedupHome descarta los IDs repetidos conservando el orden de aparición y

@@ -14,11 +14,11 @@
    * propio, así buscador, las pestañas y las filas comparten borde (el padding
    * vive solo en el `main.contenedor` de `VistaBusqueda`).
    *
-   * T54: dos pestañas ARIA ("Descubrir" y "★ Favoritos (N)") con *roving
-   * tabindex*. El panel inactivo NO usa `hidden` (`display: none`): Chrome pone
-   * a cero el `scrollLeft` de las filas y al volver se perdería el desplazamiento;
-   * con `position: absolute` + `visibility: hidden` sale del flujo y del árbol
-   * de accesibilidad conservando la posición de scroll.
+   * T54: tres pestañas ARIA ("Descubrir", "★ Favoritos (N)" y "Historial") con
+   * *roving tabindex*. El panel inactivo NO usa `hidden` (`display: none`):
+   * Chrome pone a cero el `scrollLeft` de las filas y al volver se perdería el
+   * desplazamiento; con `position: absolute` + `visibility: hidden` sale del
+   * flujo y del árbol de accesibilidad conservando la posición de scroll.
    */
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
@@ -26,16 +26,18 @@
   import FilaAnimes from './FilaAnimes.svelte';
   import FilaContinuar from './FilaContinuar.svelte';
   import GridFavoritos from './GridFavoritos.svelte';
+  import VistaHistorial from './VistaHistorial.svelte';
   import Btn from './Btn.svelte';
   import EstadoVista from './EstadoVista.svelte';
   import Icono from './Icono.svelte';
   import { favoritos, cargarFavoritos } from './favoritos';
+  import { cargarHistorialCompleto } from './historial';
   import { cargarProveedor, cargarTodo, home, PROVEEDORES_HOME } from './home';
   import { isNarrow, pestanaHome } from './ui';
 
   export let onAbrir: (a: models.Anime) => void;
 
-  type Pestana = 'descubrir' | 'favoritos';
+  type Pestana = 'descubrir' | 'favoritos' | 'historial';
 
   /**
    * Pestaña visible: la comparte el store `pestanaHome` (T73), así que ya NO se
@@ -43,8 +45,17 @@
    * la sesión (desviación anotada en PROGRESO.md).
    */
   $: pestana = $pestanaHome;
+  let ultimaPestana: Pestana | null = null;
   let tabDescubrir: HTMLButtonElement;
   let tabFavoritos: HTMLButtonElement;
+  let tabHistorial: HTMLButtonElement;
+
+  // T108: recargar el historial completo cuando `pestanaHome` pasa a
+  // `'historial'` (también al montar ya en esa pestaña, sin recarga duplicada).
+  $: if (pestana !== ultimaPestana) {
+    ultimaPestana = pestana;
+    if (pestana === 'historial') void cargarHistorialCompleto();
+  }
 
   onMount(() => {
     const estadoActual = get(home);
@@ -67,7 +78,7 @@
 
   /** Flechas ← → y Inicio/Fin entre pestañas (patrón ARIA de *tabs*). */
   function alTeclar(e: KeyboardEvent, actual: Pestana): void {
-    const orden: Pestana[] = ['descubrir', 'favoritos'];
+    const orden: Pestana[] = ['descubrir', 'favoritos', 'historial'];
     const i = orden.indexOf(actual);
     let j = -1;
     if (e.key === 'ArrowRight') j = (i + 1) % orden.length;
@@ -76,7 +87,12 @@
     else if (e.key === 'End') j = orden.length - 1;
     else return;
     e.preventDefault();
-    const ref = orden[j] === 'descubrir' ? tabDescubrir : tabFavoritos;
+    const ref =
+      orden[j] === 'descubrir'
+        ? tabDescubrir
+        : orden[j] === 'favoritos'
+          ? tabFavoritos
+          : tabHistorial;
     ref.focus();
     seleccionar(orden[j]);
   }
@@ -112,6 +128,20 @@
         on:keydown={(e) => alTeclar(e, 'favoritos')}
       >
         <span class="estrella-tab" aria-hidden="true">★</span> Favoritos ({$favoritos.length})
+      </button>
+      <button
+        type="button"
+        class="pestana"
+        role="tab"
+        id="pestana-historial"
+        aria-controls="panel-historial"
+        aria-selected={pestana === 'historial' ? 'true' : 'false'}
+        tabindex={pestana === 'historial' ? 0 : -1}
+        bind:this={tabHistorial}
+        on:click={() => seleccionar('historial')}
+        on:keydown={(e) => alTeclar(e, 'historial')}
+      >
+        Historial
       </button>
     </div>
   {/if}
@@ -185,6 +215,16 @@
       <h2>Favoritos ({$favoritos.length})</h2>
     {/if}
     <GridFavoritos {onAbrir} />
+  </div>
+
+  <div
+    id="panel-historial"
+    role={$isNarrow ? undefined : 'tabpanel'}
+    aria-labelledby={$isNarrow ? undefined : 'pestana-historial'}
+    class="panel"
+    class:inactivo={pestana !== 'historial'}
+  >
+    <VistaHistorial />
   </div>
 </section>
 

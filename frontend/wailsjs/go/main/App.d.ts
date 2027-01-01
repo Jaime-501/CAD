@@ -5,13 +5,19 @@ import {main} from '../models';
 
 export function AddFavorite(arg1:models.Favorite):Promise<void>;
 
+export function BorrarProgresoEpisodio(arg1:string,arg2:string,arg3:string):Promise<number>;
+
 export function ClearProgress():Promise<number>;
 
 export function DeleteProgressAnime(arg1:string,arg2:string):Promise<number>;
 
 export function DeleteProviderProgress(arg1:string):Promise<number>;
 
+export function DescartarContinuarClaves(arg1:Array<models.ContinuarClave>):Promise<number>;
+
 export function GetAnimeDetails(arg1:string,arg2:string):Promise<main.DetalleResultado>;
+
+export function GetHistorialCompleto():Promise<Array<models.WatchProgress>>;
 
 export function GetHomeSection(arg1:string,arg2:boolean):Promise<Array<models.HomeSection>>;
 
@@ -28,6 +34,8 @@ export function IsFavorite(arg1:string,arg2:string):Promise<boolean>;
 export function ListFavorites():Promise<Array<models.Favorite>>;
 
 export function RemoveFavorite(arg1:string,arg2:string):Promise<void>;
+
+export function RestaurarContinuarClaves(arg1:Array<models.ContinuarClave>):Promise<number>;
 
 export function ResumeAnime(arg1:string,arg2:string):Promise<models.ResumeInfo>;
 

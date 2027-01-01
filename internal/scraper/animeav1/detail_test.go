@@ -80,8 +80,8 @@ func TestDetalleBleach(t *testing.T) {
 	if detalle.ID != "bleach" || detalle.Title != "Bleach" || detalle.Provider != providerName {
 		t.Errorf("detalle = %+v, quería id=bleach title=Bleach provider=animeav1", detalle)
 	}
-	if detalle.Type != "tv-anime" || detalle.Status != "Finalizado" {
-		t.Errorf("Type = %q Status = %q, quería tv-anime / Finalizado", detalle.Type, detalle.Status)
+	if detalle.Type != "series" || detalle.Status != "Finalizado" {
+		t.Errorf("Type = %q Status = %q, quería series / Finalizado", detalle.Type, detalle.Status)
 	}
 	if detalle.TotalEpisodes != 366 {
 		t.Errorf("TotalEpisodes = %d, quería 366 (episodesCount del sitio)", detalle.TotalEpisodes)
@@ -124,8 +124,8 @@ func TestDetallePeliculaDeUnEpisodio(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetAnimeDetails falló: %v", err)
 	}
-	if detalle.Type != "pelicula" || detalle.TotalEpisodes != 1 {
-		t.Errorf("Type = %q TotalEpisodes = %d, quería pelicula / 1", detalle.Type, detalle.TotalEpisodes)
+	if detalle.Type != "movie" || detalle.TotalEpisodes != 1 {
+		t.Errorf("Type = %q TotalEpisodes = %d, quería movie / 1", detalle.Type, detalle.TotalEpisodes)
 	}
 	if len(episodios) != 1 {
 		t.Fatalf("episodios = %d, quería 1", len(episodios))
@@ -161,8 +161,8 @@ func TestDetallePeliculaDeVariosEpisodios(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetAnimeDetails falló: %v", err)
 	}
-	if detalle.Type != "pelicula" || detalle.TotalEpisodes != 2 {
-		t.Errorf("Type = %q TotalEpisodes = %d, quería pelicula / 2", detalle.Type, detalle.TotalEpisodes)
+	if detalle.Type != "movie" || detalle.TotalEpisodes != 2 {
+		t.Errorf("Type = %q TotalEpisodes = %d, quería movie / 2", detalle.Type, detalle.TotalEpisodes)
 	}
 	if len(episodios) != 2 {
 		t.Fatalf("episodios = %d, quería 2", len(episodios))
@@ -184,10 +184,10 @@ func TestDetalleEstadosYTipos(t *testing.T) {
 		total, episodios                    int
 		kind                                models.EpisodeKind
 	}{
-		{"status 1 pinta Próximamente", "detail_one-piece_data.json", "one-piece", "Próximamente", "tv-anime", 1180, 1180, models.KindEpisode},
-		{"status 2 pinta En emisión", "detail_battle-spirits-re-zekkai-no-kuu_data.json", "battle-spirits-re-zekkai-no-kuu", "En emisión", "tv-anime", 1, 1, models.KindEpisode},
+		{"status 1 pinta Próximamente", "detail_one-piece_data.json", "one-piece", "Próximamente", "series", 1180, 1180, models.KindEpisode},
+		{"status 2 pinta En emisión", "detail_battle-spirits-re-zekkai-no-kuu_data.json", "battle-spirits-re-zekkai-no-kuu", "En emisión", "series", 1, 1, models.KindEpisode},
 		{"status 0 pinta Finalizado en OVA", "detail_ajin-ova_data.json", "ajin-ova", "Finalizado", "ova", 3, 3, models.KindEpisode},
-		{"especial", "detail_boku-no-hero-academia-more_data.json", "boku-no-hero-academia-more", "Finalizado", "especial", 1, 1, models.KindSpecial},
+		{"especial", "detail_boku-no-hero-academia-more_data.json", "boku-no-hero-academia-more", "Finalizado", "special", 1, 1, models.KindSpecial},
 		{"slug con episode-0 no es el número", "detail_one-piece-film-strong-world-episode-0_data.json", "one-piece-film-strong-world-episode-0", "Finalizado", "ova", 1, 1, models.KindEpisode},
 	}
 	for _, c := range casos {
@@ -224,6 +224,37 @@ func TestDetalleEstadosYTipos(t *testing.T) {
 	}
 }
 
+func TestDetalleTiposDeLosNueveFixtures(t *testing.T) {
+	// Recuento exacto del vocabulario de detalle (T101): series 4, movie 2,
+	// ova 2, special 1 en los 9 fixtures de testdata/detail_*.json.
+	casos := []struct{ archivo, slug string }{
+		{"detail_data.json", "bleach"},
+		{"detail_one-piece_data.json", "one-piece"},
+		{"detail_battle-spirits-re-zekkai-no-kuu_data.json", "battle-spirits-re-zekkai-no-kuu"},
+		{"detail_gintama-season-1_data.json", "gintama-season-1"},
+		{"detail_movie_data.json", "bleach-movie-1-memories-of-nobody"},
+		{"detail_girls-band-cry-movie_data.json", "girls-band-cry-movie"},
+		{"detail_ajin-ova_data.json", "ajin-ova"},
+		{"detail_one-piece-film-strong-world-episode-0_data.json", "one-piece-film-strong-world-episode-0"},
+		{"detail_boku-no-hero-academia-more_data.json", "boku-no-hero-academia-more"},
+	}
+	tipos := map[string]int{}
+	for _, c := range casos {
+		detalle, _, err := detalleDeJSON(c.slug, "/media/"+c.slug+"/__data.json", fixture(t, c.archivo))
+		if err != nil {
+			t.Fatalf("%s: detalleDeJSON falló: %v", c.archivo, err)
+		}
+		if detalle.Type == "" {
+			t.Errorf("%s: Type vacío, el detalle nunca debe quedar vacío", c.archivo)
+		}
+		tipos[detalle.Type]++
+	}
+	if tipos["series"] != 4 || tipos["movie"] != 2 || tipos["ova"] != 2 ||
+		tipos["special"] != 1 || len(tipos) != 4 {
+		t.Errorf("tipos = %v, quería series=4 movie=2 ova=2 special=1 (total 9)", tipos)
+	}
+}
+
 func TestDetalleEstadoDesconocido(t *testing.T) {
 	casos := []struct {
 		nombre, clave, valor string
@@ -246,7 +277,7 @@ func TestDetalleEstadoDesconocido(t *testing.T) {
 			if detalle.Status != estadoDesconocido {
 				t.Errorf("Status = %q, quería %q", detalle.Status, estadoDesconocido)
 			}
-			if detalle.ID != "mi-slug" || detalle.Title != "Prueba" || detalle.Type != "tv-anime" {
+			if detalle.ID != "mi-slug" || detalle.Title != "Prueba" || detalle.Type != "series" {
 				t.Errorf("detalle = %+v, quería la ficha sintética leída entera", detalle)
 			}
 			if detalle.Cover != "https://cdn.animeav1.com/covers/123.jpg" {

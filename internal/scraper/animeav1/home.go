@@ -184,6 +184,7 @@ func itemsHome(datos map[string]any, clave string) ([]models.Anime, error) {
 			Title:    titulo,
 			CoverURL: portada(obj["id"]),
 			Provider: providerName,
+			Type:     tipoAnime(obj),
 		})
 	}
 	return out, nil

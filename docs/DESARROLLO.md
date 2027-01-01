@@ -62,10 +62,12 @@ internal/cache           caché en memoria (L1) de detalle/episodios y Home con 
 internal/db              persistencia SQLite en comfort_anime.db (modernc.org/sqlite, Go puro sin CGO):
   driver_sqlite.go       registro del driver SQLite (T99)
   sqlite.go              apertura, DSN, PRAGMAs (WAL) y respaldo .db.bak (T100)
-  migrations.go          esquema v1 y PRAGMA user_version (T100)
-  db.go                  instancia compartida *DB y cierre limpio del WAL (T101–T103)
-  repository_progress.go tabla watch_progress (T101)
+  migrations.go          esquema v2 y PRAGMA user_version (T100, T118c)
+  db.go                  instancia compartida *DB y cierre limpio del WAL (T101–T103, T118c)
+  repository_progress.go tabla watch_progress (T101, T118b)
   repository_favorites.go tabla favorites (T101)
+  descartados.go         tipos y helpers puros de continuar_descartados (T118c)
+  repository_descartados.go tabla continuar_descartados (esquema v2, T118c)
   importer.go            migración transaccional historial.json/favoritos.json → .bak (T102)
   repository_cache.go    caché persistente L2 http_cache de Home y Detalle completo (T103)
 frontend/                Svelte 5 + TS + Vite; wailsjs/ es código GENERADO (no editar)
@@ -145,7 +147,7 @@ El ejecutable queda en `build/bin/miapp.exe` (ignorado por git). La compilación
 
 ## Datos que guarda la app
 
-- **Base de datos SQLite:** `%AppData%\miapp\comfort_anime.db` (`os.UserConfigDir()/miapp`, calculado en `app.go` por la regla P3: el núcleo solo recibe la ruta). Driver `modernc.org/sqlite` (100 % Go puro sin CGO), modo WAL (`synchronous = NORMAL`, `foreign_keys = ON`, `busy_timeout = 5000`, `_txlock=immediate`), esquema `user_version = 1` con respaldo `comfort_anime.db.bak` ante corrupción y vaciado limpio del archivo `-wal` (`PRAGMA wal_checkpoint(TRUNCATE)`) al cerrar la app.
+- **Base de datos SQLite:** `%AppData%\miapp\comfort_anime.db` (`os.UserConfigDir()/miapp`, calculado en `app.go` por la regla P3: el núcleo solo recibe la ruta). Driver `modernc.org/sqlite` (100 % Go puro sin CGO), modo WAL (`synchronous = NORMAL`, `foreign_keys = ON`, `busy_timeout = 5000`, `_txlock=immediate`), esquema **`user_version = 2`** (incluye `continuar_descartados` desde T118c) con respaldo `comfort_anime.db.bak` ante corrupción y vaciado limpio del archivo `-wal` (`PRAGMA wal_checkpoint(TRUNCATE)`) al cerrar la app.
 - **Historial (`watch_progress`):** un registro por episodio (`anime_id`, `episode_id`, `current_time`, `total_duration`, `is_watched`; umbral 0.90) más `provider`, `anime_title`, `cover_url`, `episode_number` y `updated_at` (Unix s; **0 = registro antiguo**). El listado de la barra lateral es `LastPerAnime` (un registro por proveedor+slug, ordenado por `updated_at`).
 - **Favoritos (`favorites`):** clave `(provider, anime_id)` con `title`, `cover_url` y `added_at`.
 - **Migración automática desde JSON:** en el primer arranque sobre una BD sin `json_migrated_v1` en `app_meta`, `internal/db/importer.go` importa `historial.json` y `favoritos.json` en una única transacción SQL y los renombra a `historial.json.bak` y `favoritos.json.bak` solo tras confirmar el `COMMIT` (`Zero Data Loss`). Si un JSON estaba corrupto se respalda con `slog.Warn` para no impedir el arranque.
@@ -167,7 +169,7 @@ Dos limitaciones de la v1.1 quedaron **resueltas en la v1.2** y ya no figuran aq
 - Los logs pasan por `internal/logx`: cookies, CSRF, `Authorization`/`Set-Cookie` y **URLs firmadas** (`?e=`, `?st=`, …) salen redactados.
 - `frontend/index.html` declara `<meta name="referrer" content="no-referrer">`: algunos orígenes devuelven 403 en las portadas si se envía `Referer` (se mantuvo al retirar AnimeFLV; el CDN de AnimeAV1 no lo exige). No la quites.
 
-## Verificación visual de la UI (v1.5.1)
+## Verificación visual de la UI (v1.5.1–v1.8.0)
 
 Desde la serie **T69–T89** hay dos herramientas **de solo lectura** (no tocan código de producto) que
 miden la interfaz en el navegador real. Necesitan la app levantada (`docker compose up`) y se ejecutan
@@ -180,28 +182,32 @@ NODE_PATH="$(npm root -g)/@playwright/mcp/node_modules" \
   node docs/investigacion/ui/a11y_auditoria.mjs <etiqueta> [dirSalida]
 ```
 
-| Modo de `verificar_ui.mjs` | Qué comprueba |
-|---|---|
-| `capturar` | Tokens por `getComputedStyle` + `overflowH` de cada vista a 360/768/1280 |
-| `comparar` | Diferencias por canal (> `tol`) entre dos carpetas de capturas |
-| `pixel` | Color (hex + rgba) de un punto de una captura |
-| `tactiles` | Objetivos táctiles de las primitivas (`.btn` ≥ 44×44, `.chip` ≥ 40) |
-| `shell` | Barra inferior móvil, destinos, cajón, geometría y scroll T66/T67 |
-| `cabecera` | Cabecera compacta de detalle y reproductor (táctiles, sticky, título largo) |
-| `buscador` | Buscador y pestañas del Home en modo estrecho (lupa, ✕, foco) |
-| `filas` | Carruseles y tarjeta del Home (sangrado, flechas, puntero grueso) |
-| `continuar` | Fila «Continuar viendo» (tarjetas, progreso, sembrado del historial) |
-| `busqueda` | Rejilla de resultados y sus estados (cargando, error, vacío) |
-| `ficha` | Ficha de detalle (portada, chips, géneros, sinopsis plegable) |
-| `cta` | Barra de acción fija «Continuar / Reiniciar» |
-| `episodios` | Tarjeta de episodio y rejilla (columnas, alto constante, estados) |
-| `orden` | Orden ascendente/descendente de episodios |
-| `reproductor` | Layout del reproductor y selector de fuentes |
-| `siguiente` | Chip «Siguiente ▸» (tamaño, solape, discreto, teclado) |
-| `pantallacompleta` | Sincronización ventana ↔ `fullscreenchange` y botón propio sobre `.marco` (casos A–L) |
-| `favoritos` | Cuadrícula de favoritos, toast y deslizar en el cajón |
-| `estados` | Estados de carga/error/vacío de Home, detalle, reproductor y cajón |
-| `rendimiento` | Frames, scripting/tarea/layout, nodos, reduced-motion y reduced-transparency |
+Ambas aceptan `CHROME_PATH` opcional (Chrome del sistema con `playwright-core`) y `a11y_auditoria.mjs` acepta `A11Y_THEME`.
+
+| Modo de `verificar_ui.mjs` | Qué comprueba | Ref. T118d/T118e |
+|---|---|---|
+| `capturar` | Tokens por `getComputedStyle` + `overflowH` de cada vista a 360/768/1280 | por defecto |
+| `comparar` | Diferencias por canal (> `tol`) entre dos carpetas de capturas | utilitario |
+| `pixel` | Color (hex + rgba) de un punto de una captura | utilitario |
+| `tactiles` | Objetivos táctiles visibles de las primitivas (`.btn` ≥ 44×44, `.chip` ≥ 40), filtrando ocultos (`display:none`/`0×0`) | 0 NO (T118e; `btn=4 chip=8` ×3) |
+| `shell` | Barra inferior móvil, destinos, historial, geometría y scroll T66/T67 | 23/23 OK |
+| `cabecera` | Cabecera compacta de detalle y reproductor (táctiles, sticky, título largo) | 39/39 OK |
+| `buscador` | Buscador y pestañas del Home en modo estrecho (lupa, ✕, foco) | 61/61 OK |
+| `filas` | Carruseles y tarjeta del Home (sangrado, flechas, puntero grueso) | — |
+| `continuar` | Fila «Continuar viendo» (tarjetas, progreso, sembrado del historial) | 43/43 OK |
+| `busqueda` | Rejilla de resultados y sus estados (cargando, error, vacío) | — |
+| `ficha` | Ficha de detalle (portada, chips, géneros, sinopsis plegable) | — |
+| `cta` | Barra de acción fija «Continuar / Reiniciar» | 57/57 OK |
+| `episodios` | Tarjeta de episodio y rejilla (columnas, alto constante, estados) | — |
+| `orden` | Orden ascendente/descendente de episodios | 89/89 OK |
+| `reproductor` | Layout del reproductor y selector de fuentes (incl. filtros `Todos / SUB / DUB` ≥ 44 px) | 45/54 OK (T118e; 9 NO dev proxy) |
+| `siguiente` | Chip «Siguiente ▸» (tamaño, solape, discreto, teclado) | 59/59 OK |
+| `pantallacompleta` | Sincronización ventana ↔ `fullscreenchange`, botón propio sobre `.marco` y `dblclick` en `<video>` (casos A–M) | 65/68 OK (3 timings F/F/H) |
+| `favoritos` | Cuadrícula de favoritos, toast y acciones | 60/60 OK |
+| `historial` | Pestaña Historial, descartar con «Deshacer» y carga móvil reactiva | 75/75 OK |
+| `estados` | Estados de carga/error/vacío de Home, detalle, reproductor e historial | 98/102 OK |
+| `temas` | Motor de 6 temas, `localStorage`, `.marco` oscuro y contraste `on-accent` | 39/39 OK |
+| `rendimiento` | Frames, scripting/tarea/layout, nodos, reduced-motion y reduced-transparency | — |
 
 Cada modo imprime una tabla `| comprobación | ok | detalle |` y su recuento
 (`Comprobaciones: X/Y OK`). `a11y_auditoria.mjs` recorre 11 combinaciones vista×ancho y resume

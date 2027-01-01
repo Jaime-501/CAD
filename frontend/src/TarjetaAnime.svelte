@@ -8,6 +8,11 @@
    * de la portada: la cuadrícula de favoritos mezcla proveedores (T54), mientras
    * las filas del Home no la pasan y su tarjeta queda idéntica a la de T53b.
    *
+   * T102: si `anime.type` tiene uno de los tipos del vocabulario (`series`,
+   * `movie`, `ova`, `ona`, `special`) se pinta su insignia arriba a la derecha,
+   * superpuesta a la portada. Sin tipo (`''`, `unknown` o un item sin campo,
+   * como los favoritos) no se pinta nada.
+   *
    * El ancho de la fila vive aquí (`flex: 0 0 140px`) porque el botón ES el
    * elemento flex del carrusel; dentro de una cuadrícula (grid) esa regla se
    * ignora y la tarjeta llena su columna. Por eso NO se fija `width`: recortaría
@@ -16,10 +21,15 @@
    */
   import type { models } from './api';
   import Icono from './Icono.svelte';
+  import Insignia from './Insignia.svelte';
+  import { etiquetaTipoTarjeta } from './etiquetas';
 
   export let anime: models.Anime;
   export let onAbrir: (a: models.Anime) => void;
   export let etiqueta: string | undefined = undefined;
+
+  /** Insignia de tipo (T102): `''` cuando no hay tipo reconocido. */
+  $: tipoTarjeta = etiquetaTipoTarjeta(anime.type ?? '');
 </script>
 
 <button type="button" class="tarjeta" title={anime.title} on:click={() => onAbrir(anime)}>
@@ -31,6 +41,11 @@
   </div>
   {#if etiqueta !== undefined && etiqueta !== ''}
     <span class="etiqueta">{etiqueta}</span>
+  {/if}
+  {#if tipoTarjeta !== ''}
+    <span class="tipo">
+      <Insignia tono="neutro">{tipoTarjeta}</Insignia>
+    </span>
   {/if}
   <span class="titulo">{anime.title}</span>
 </button>
@@ -121,6 +136,19 @@
     color: var(--text-1);
     font-size: var(--fs-xs);
     line-height: 1.3;
+    pointer-events: none;
+  }
+  /* Insignia de tipo (T102): arriba a la derecha, superpuesta y fuera del flujo
+     (no cambia el tamaño de la tarjeta). El fondo sólido del envoltorio evita
+     que el tono translúcido de `Insignia` pierda contraste sobre portadas
+     claras. */
+  .tipo {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: inline-flex;
+    background: var(--bg-0);
+    border-radius: var(--r-full);
     pointer-events: none;
   }
   /* Bloque de título con altura fija de 2 líneas (T53b): todas las tarjetas

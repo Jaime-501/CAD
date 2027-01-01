@@ -8,7 +8,7 @@
    * T51 (borrado individual): botón ✕ a la derecha (visible con ratón o con
    * foco dentro, y siempre en táctil), deslizar a izquierda o derecha con
    * `use:deslizar` y `Delete` con la tarjeta enfocada llaman a `onBorrar`
-   * (borra el anime entero de ese proveedor, con "Deshacer").
+   * (T107a: descarta el anime entero de «Continuar viendo», con "Deshacer").
    */
   import type { models } from './api';
   import { deslizar } from './deslizar';
@@ -21,7 +21,7 @@
   export let resolviendo: boolean = false;
   /** T50: aviso bajo la barra (p. ej. el error de la resolución). */
   export let mensaje: string = '';
-  /** T51: borra el historial de este anime (todos sus episodios). */
+  /** T107a: descarta este anime de «Continuar viendo» (todos sus episodios). */
   export let onBorrar: () => void = () => {};
 
   /** La portada puede venir vacía o fallar al cargar: se pinta la inicial. */
@@ -97,7 +97,7 @@
     type="button"
     class="borrar"
     disabled={resolviendo}
-    aria-label="Borrar historial de {titulo}"
+    aria-label="Quitar de Continuar viendo {titulo}"
     on:click={onBorrar}
   >
     <Icono nombre="cerrar" tam={16} />
@@ -239,14 +239,5 @@
       visibility: visible;
       opacity: 1;
     }
-  }
-  /* T73: dentro del cajón (modo estrecho), los botones alcanzan el objetivo
-     táctil mínimo de 44 px en ancho y alto. */
-  :global(.cajon) .tarjeta {
-    min-height: var(--tap);
-  }
-  :global(.cajon) .borrar {
-    min-width: var(--tap);
-    min-height: var(--tap);
   }
 </style>

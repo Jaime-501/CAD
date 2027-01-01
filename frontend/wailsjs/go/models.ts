@@ -42,6 +42,7 @@ export namespace models {
 	    title: string;
 	    cover_url: string;
 	    provider: string;
+	    type: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Anime(source);
@@ -53,6 +54,7 @@ export namespace models {
 	        this.title = source["title"];
 	        this.cover_url = source["cover_url"];
 	        this.provider = source["provider"];
+	        this.type = source["type"];
 	    }
 	}
 	export class AnimeDetail {
@@ -81,6 +83,20 @@ export namespace models {
 	        this.synopsis = source["synopsis"];
 	        this.cover = source["cover"];
 	        this.total_episodes = source["total_episodes"];
+	    }
+	}
+	export class ContinuarClave {
+	    provider: string;
+	    anime_id: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ContinuarClave(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.provider = source["provider"];
+	        this.anime_id = source["anime_id"];
 	    }
 	}
 	export class Episode {

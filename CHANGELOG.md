@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.8.0
+
+Integración de la serie **Historial y tipo de anime** sobre la base SQLite + temas + ventana `Frameless` de `v1.7.0`. El esquema SQLite sube a **`user_version = 2`** (tabla `continuar_descartados`) y `app.go` pasa de 16 a **20 métodos Wails**.
+
+### Añadido
+
+- **Vista «Historial»**: tercera pestaña en Home (`VistaHistorial.svelte`, `TarjetaSerieHistorial.svelte`) con listado completo agrupado por serie y borrado individual por episodio (`GetHistorialCompleto`, `BorrarProgresoEpisodio`).
+- **Insignia de tipo de anime**: `models.Anime.Type` + `models.NormalizeType` (`series|movie|ova|ona|special|unknown`) rellenados sin peticiones extra en JKAnime y AnimeAV1 y mostrados en `TarjetaAnime` mediante `<Insignia>`.
+- **Descartar en «Continuar viendo» con «Deshacer»**: descartar un anime de la fila lo oculta sin borrar el historial real, con opción de restaurar (`DescartarContinuarClaves`, `RestaurarContinuarClaves`).
+- **Tabla `continuar_descartados` en SQLite (esquema v2)**: migración transaccional `v1 → v2` (y `v0 → v1 → v2`) en `internal/db/migrations.go` y repositorio `internal/db/repository_descartados.go` compartiendo la conexión única de `Nucleo`.
+
+### Cambiado
+
+- **«Continuar viendo» ya no borra el historial**: la acción de descarte solo oculta la serie en la fila; el historial completo se conserva y vuelve a aparecer si hay progreso nuevo (`updated_at > dismissed_at`).
+- **Cajón lateral retirado en móvil (`< 900 px`)**: la barra inferior navega directamente a la pestaña «Historial»; `BarraLateral` queda solo para escritorio (`>= 900 px`).
+
+### Corregido
+
+- **Badge `Special` de JKAnime**: `esClaseDeTipo` ahora reconoce `special` en la portada de recientes.
+- **Carga del Historial móvil**: estando ya en Home, cambiar a la pestaña «Historial» dispara `cargarHistorialCompleto()` de forma reactiva sin quedarse en «Cargando historial…».
+- **Filtros `Todos / SUB / DUB` táctiles**: en `SelectorFuente.svelte` los chips de filtro de idioma pasan a alto mínimo `--tap` (`44 px`).
+
 ## 1.7.0
 
 Salto UX/UI de escritorio, **ventana `Frameless` personalizada** en Windows 11/10 y **motor de 6 temas visuales** persistentes. Sin cambios en el núcleo Go, en SQLite ni en los 16 métodos de Wails (el único `.go` modificado respecto a la v1.6.0 es `main.go` con opciones declarativas de ventana).

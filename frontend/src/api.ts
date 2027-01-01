@@ -12,10 +12,13 @@
  */
 import {
   AddFavorite,
+  BorrarProgresoEpisodio,
   ClearProgress,
   DeleteProgressAnime,
   DeleteProviderProgress,
+  DescartarContinuarClaves,
   GetAnimeDetails,
+  GetHistorialCompleto,
   GetHomeSection,
   GetNextEpisode,
   GetProgress,
@@ -24,6 +27,7 @@ import {
   IsFavorite,
   ListFavorites,
   RemoveFavorite,
+  RestaurarContinuarClaves,
   ResumeAnime,
   SaveProgress,
   SearchAnime,
@@ -194,6 +198,39 @@ export function getNextEpisode(
   episodeID: string
 ): Promise<models.NextEpisode> {
   return GetNextEpisode(provider, animeID, episodeID);
+}
+
+/** Historial completo: todos los episodios, sin filtrar descartes (vista Historial, T106/T107). */
+export function getHistorialCompleto(): Promise<models.WatchProgress[]> {
+  return GetHistorialCompleto();
+}
+
+/**
+ * Descarta en bloque las claves de «Continuar viendo» indicadas (el frontend
+ * compone la lista desde `$historial`); devuelve las claves nuevas.
+ */
+export function descartarContinuarClaves(claves: models.ContinuarClave[]): Promise<number> {
+  return DescartarContinuarClaves(claves);
+}
+
+/**
+ * Restaura en bloque (Deshacer) las claves indicadas; devuelve las entradas
+ * quitadas.
+ */
+export function restaurarContinuarClaves(claves: models.ContinuarClave[]): Promise<number> {
+  return RestaurarContinuarClaves(claves);
+}
+
+/**
+ * Borra un episodio del historial (proveedor, anime, episodio); devuelve los
+ * borrados.
+ */
+export function borrarProgresoEpisodio(
+  provider: string,
+  animeID: string,
+  episodeID: string
+): Promise<number> {
+  return BorrarProgresoEpisodio(provider, animeID, episodeID);
 }
 
 /**

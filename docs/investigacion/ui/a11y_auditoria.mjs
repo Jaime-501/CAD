@@ -1,8 +1,8 @@
-// T88 — Auditoría de accesibilidad AA propia (v1.4.0).
+// T88/T107b — Auditoría de accesibilidad AA propia (v1.5.1).
 //
 // Herramienta de solo lectura sobre la app (no modifica código ni datos de
 // forma permanente): recorre Home, búsqueda con resultados, detalle de los dos
-// proveedores, reproductor y cajón a 360×740 y 1280×800 y comprueba:
+// proveedores, reproductor y panel Historial a 360×740 y 1280×800 y comprueba:
 //
 //   - contraste de texto con colores computados y alfa compuesto (WCAG AA),
 //   - nombres accesibles de todo interactivo,
@@ -10,7 +10,8 @@
 //   - roles/estados ARIA pedidos por la ficha (status, live, current, pressed,
 //     busy),
 //   - anillo de foco visible recorriendo con Tab,
-//   - gestión del foco del cajón (Escape devuelve el foco y si atrapa),
+//   - gestión del foco de la vista Historial (Escape no cierra el panel,
+//     confirmación Cancelar/Confirmar de «Borrar todo»),
 //   - deriva de scroll del detalle T66/T67,
 //   - geometría de regresión de la serie.
 //
@@ -107,22 +108,19 @@ async function abrirReproductor(page) {
   return true;
 }
 
-async function abrirCajon(page) {
-  if (await page.locator('.barra.cajon').count()) return;
-  await page.locator('.barra-inferior .destino', { hasText: 'Historial' }).click();
-  await page.waitForSelector('.barra.cajon', { timeout: 15000 });
+async function abrirHistorial(page, ancho = 360) {
+  if (ancho < 900) {
+    await page.locator('.barra-inferior .destino', { hasText: 'Historial' }).click();
+  } else {
+    await page.locator('#pestana-historial').click();
+  }
+  await page.waitForSelector('#panel-historial', { timeout: 15000 });
+  await page.waitForSelector('#panel-historial .serie-historial, #panel-historial .estado-vista.variante-vacio, #panel-historial .estado-vista.variante-error', { timeout: 6000 }).catch(() => {});
   await page.waitForTimeout(300);
 }
 
-async function cerrarCajon(page) {
-  if (!(await page.locator('.barra.cajon').count())) return;
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('.barra.cajon', { state: 'detached', timeout: 5000 }).catch(() => {});
-  await page.waitForTimeout(250);
-}
-
 // ---------------------------------------------------------------------------
-// Sembrado temporal del historial (para la fila Continuar y el cajón)
+// Sembrado temporal del historial (para Continuar viendo e Historial)
 // ---------------------------------------------------------------------------
 
 async function sembrarHistorial(page, cantidad = 4) {
@@ -572,50 +570,82 @@ async function medirDerivaScroll(page) {
 }
 
 // ---------------------------------------------------------------------------
-// Foco del cajón
+// Foco y confirmación de «Borrar todo» en la vista Historial (T107b)
 // ---------------------------------------------------------------------------
 
-async function auditarCajonFoco(page) {
-  const rep = { focoInicial: null, dentro: false, escapeCierra: false, focoDevuelto: false, fugas: 0, tabulados: [] };
+async function auditarHistorialFoco(page) {
+  const rep = {
+    panelActivo: false,
+    cargado: false,
+    focoInicial: null,
+    escapeMantienePanel: false,
+    confirmacionVisible: false,
+    focoEnCancelar: false,
+    escapeCancelaConfirmacion: false,
+    botonCancelarCancela: false,
+    tabulados: [],
+  };
+  rep.panelActivo = await page.evaluate(() => {
+    const p = document.getElementById('panel-historial');
+    return !!p && !p.classList.contains('inactivo');
+  });
+  rep.cargado = await page.evaluate(() => document.querySelectorAll('#panel-historial .serie-historial').length > 0);
   rep.focoInicial = await page.evaluate(() => {
     const el = document.activeElement;
     return el ? { tag: el.tagName.toLowerCase(), label: (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) } : null;
   });
-  rep.dentro = await page.evaluate(() => !!document.activeElement?.closest('.barra.cajon'));
 
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab');
     await page.waitForTimeout(25);
     const info = await page.evaluate(() => {
       const el = document.activeElement;
       return {
-        dentro: !!el?.closest('.barra.cajon'),
+        enPanel: !!el?.closest('#panel-historial'),
         tag: el?.tagName?.toLowerCase() ?? '',
         label: (el?.getAttribute?.('aria-label') || el?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40),
       };
     });
     rep.tabulados.push(info);
-    if (!info.dentro) rep.fugas += 1;
   }
 
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(400);
-  rep.escapeCierra = await page.evaluate(() => !document.querySelector('.barra.cajon'));
-  rep.focoDevuelto = await page.evaluate(() => {
-    const el = document.activeElement;
-    return !!el?.closest('.barra-inferior') && /historial/i.test(el.textContent ?? '');
+  await page.waitForTimeout(250);
+  rep.escapeMantienePanel = await page.evaluate(() => {
+    const p = document.getElementById('panel-historial');
+    return !!p && !p.classList.contains('inactivo');
   });
+
+  const btnBorrarTodo = page.locator('#panel-historial .borrar-todo');
+  if (await btnBorrarTodo.count()) {
+    await btnBorrarTodo.click();
+    await page.waitForTimeout(150);
+    rep.confirmacionVisible = await page.locator('#panel-historial .confirmacion').isVisible().catch(() => false);
+    rep.focoEnCancelar = await page.evaluate(() => (document.activeElement?.className ?? '').toString().includes('confirmar-cancelar'));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    rep.escapeCancelaConfirmacion = !(await page.locator('#panel-historial .confirmacion').isVisible().catch(() => false));
+
+    await btnBorrarTodo.click();
+    await page.waitForTimeout(150);
+    const btnCancelar = page.locator('#panel-historial .confirmar-cancelar');
+    if (await btnCancelar.count()) {
+      await btnCancelar.click();
+      await page.waitForTimeout(150);
+      rep.botonCancelarCancela = !(await page.locator('#panel-historial .confirmacion').isVisible().catch(() => false));
+    }
+  }
   return rep;
 }
 
 // ---------------------------------------------------------------------------
-// Toast real (borrar + Deshacer) para comprobar role/live
+// Toast real (descarte + Deshacer) para comprobar role/live
 // ---------------------------------------------------------------------------
 
-async function probarToast(page) {
-  const tarjeta = page.locator('.barra.cajon .envoltorio').first();
-  if (!(await tarjeta.count())) return { ok: false, motivo: 'sin historial' };
-  await tarjeta.hover();
+async function probarToast(page, selectorTarjeta = '.fila-continuar .envoltorio') {
+  const tarjeta = page.locator(selectorTarjeta).first();
+  if (!(await tarjeta.count())) return { ok: false, motivo: `sin tarjeta en ${selectorTarjeta}` };
+  await tarjeta.hover().catch(() => {});
   await tarjeta.locator('.borrar').click();
   await page.waitForSelector('.toast', { timeout: 10000 }).catch(() => {});
   const toast = await page.evaluate(() => {
@@ -633,7 +663,7 @@ async function probarToast(page) {
     await deshacer.click();
     await page.waitForTimeout(400);
   }
-  return { ok: !!toast, toast };
+  return { ok: !!toast, toast, origen: selectorTarjeta };
 }
 
 // ---------------------------------------------------------------------------
@@ -649,7 +679,7 @@ async function auditarEstadosCarga(browser) {
   // hace que el runtime reasigne su propio proxy y el llamador entre en
   // recursión infinita.
   await contexto.addInitScript(() => {
-    const colgar = { GetHomeSection: true, GetRecentProgress: true, GetAnimeDetails: true };
+    const colgar = { GetHomeSection: true, GetRecentProgress: true, GetHistorialCompleto: true, GetAnimeDetails: true };
     const parchear = () => {
       const App = window.go?.main?.App;
       if (!App) return false;
@@ -758,8 +788,8 @@ async function main() {
     fecha: new Date().toISOString(),
     url: BASE,
     vistas: [],
-    cajon: null,
-    cajonTrasDetalle: null,
+    historial: null,
+    historialTrasDetalle: null,
     geometrias: null,
     estadosCarga: null,
     derivaScroll: null,
@@ -774,7 +804,7 @@ async function main() {
     await page.setViewportSize({ width: 1280, height: 800 });
     await gotoApp(page);
     historialOriginal = await sembrarHistorial(page, 4);
-    log('historial sembrado para la fila Continuar y el cajón');
+    log('historial sembrado para Continuar viendo y el panel Historial');
 
     for (const a of ANCHOS) {
       await page.setViewportSize({ width: a.w, height: a.h });
@@ -805,21 +835,23 @@ async function main() {
           await page.locator('.cabecera .atras').first().click().catch(() => {});
           await page.waitForSelector('.rejilla .celda .tarjeta', { timeout: 45000 }).catch(() => {});
           await page.waitForTimeout(2500);
-          // Sonda aparte: abrir el cajón justo al volver del reproductor deja
-          // que la restauración de scroll (T67) compita con el foco de T73.
-          await abrirCajon(page);
-          rep.cajonTrasDetalle = await auditarCajonFoco(page);
+          // Sonda aparte: ir al destino Historial desde el detalle (remonta Home y carga historial completo).
+          await abrirHistorial(page, 360);
+          rep.historialTrasDetalle = await auditarHistorialFoco(page);
         }
         await page.locator('.barra-inferior .destino', { hasText: 'Descubrir' }).click();
         await page.waitForSelector('.fila .carrusel .tarjeta', { timeout: 45000 }).catch(() => {});
         await page.waitForTimeout(700);
-        await abrirCajon(page);
-        rep.cajon = await auditarCajonFoco(page);
-        await abrirCajon(page);
-        await auditar(page, 'cajon', a.nombre, rep);
-        await cerrarCajon(page);
-        await abrirCajon(page);
-        rep.toast = await probarToast(page);
+        rep.toast = await probarToast(page, '.fila-continuar .envoltorio');
+        await abrirHistorial(page, 360);
+        rep.historial = await auditarHistorialFoco(page);
+        await auditar(page, 'historial', a.nombre, rep);
+      } else if (a.nombre === '1280') {
+        await gotoApp(page);
+        await page.waitForSelector('.fila .carrusel .tarjeta', { timeout: 45000 }).catch(() => {});
+        await abrirHistorial(page, 1280);
+        await auditar(page, 'historial', a.nombre, rep);
+        rep.toast1280 = await probarToast(page, '#barra-historial .envoltorio');
       }
     }
 

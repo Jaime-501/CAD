@@ -14,6 +14,7 @@
 - `### T101 — db repositorios SQLite` → creado por **T101** (repositorios SQLite de `watch_progress` y `favorites`; `DB` y `Favorites` dejan el JSON).
 - `### T102 — db importador JSON a SQLite` → creado por **T102** (migración única transaccional de `historial.json`/`favoritos.json` a SQLite con respaldo `.bak` post-commit).
 - `### T103 — db caché persistente L2` → creado por **T103** (caché persistente en SQLite de Home y Detalle completo sobre `http_cache`, caducidad por reloj inyectado y limpieza al abrir).
+- `### T118c — db descartados SQLite v2 y DeleteEpisode` → creado por **T118c** (esquema SQLite v2 con tabla `continuar_descartados` + índice, migración v1→v2, `(*DB).Descartados()` / `OpenDescartados` sobre SQLite y `DeleteEpisode`).
 
 ---
 
@@ -174,3 +175,22 @@ Caché persistente L2 en SQLite sobre la tabla `http_cache` (`T103`). Archivos n
   - `DeleteDetail(provider, animeID)`: `DELETE FROM http_cache WHERE cache_key = ?`; `nil` aunque no existiera.
   - `PruneExpired()`: `DELETE FROM http_cache WHERE expires_at <= ?` con `now().Unix()`; devuelve `int(RowsAffected())`.
 - **Tests** (`internal/db/cache_sql_test.go`, 8 top-level nuevos): `TestCacheSQLHomeGuardarLeerYCopiaIndependiente`, `TestCacheSQLHomeCaducaConRelojInyectadoYSeAutolimpia`, `TestCacheSQLHomePersisteTrasCerrarYReabrir`, `TestCacheSQLDetailGuardarLeerYDelete`, `TestCacheSQLPruneExpiredLimpiaAlReabrir`, `TestCacheSQLPayloadCorruptoDegradaAMissYBorraFila`, `TestCacheSQLOperacionesTrasCloseDevuelvenErrCerrado`, `TestCacheSQLConcurrenciaLecturaEscritura` (🔒 bajo `-race`). `internal/db`: **59 → 67** top-level; suite completa: **451 → 459 top-level / 739 → 747 con subtests**.
+
+---
+
+### T118c — db descartados SQLite v2 y DeleteEpisode
+
+Porte del almacén de descartados («Continuar viendo») de JSON a SQLite (`comfort_anime.db`, esquema v2) sin cambiar firmas exportadas ni comportamiento, y regeneración de bindings Wails (`frontend/wailsjs/**` sin cambios). Archivos: `internal/db/migrations.go`, `internal/db/descartados.go` (conserva solo tipos `DescartadoRegistro`, `ClaveAnime` y helpers puros `claveDescartado`/`clavesValidas`), `internal/db/repository_descartados.go` (nuevo), `internal/app/nucleo.go` (apertura única `db.Open` → `n.descartados = almacen.Descartados()`). `importer.go` no se tocó (no se migra `continuar_descartados.json`).
+
+- **Esquema v2 (`migrations.go`):** `const EsquemaActual = 2`. `esquemaV2` crea la tabla `continuar_descartados (provider, anime_id, dismissed_at, PRIMARY KEY (provider, anime_id))` con `CHECK (provider <> '')` y `CHECK (anime_id <> '')` más el índice `idx_continuar_descartados_dismissed_at (dismissed_at DESC, provider ASC, anime_id ASC)`. `migrarEsquema` aplica v0→v1→v2 o v1→v2 en transacciones separadas (`aplicarEsquemaV1` y `aplicarEsquemaV2`); `version > 2` devuelve error en español.
+- **Repositorio (`repository_descartados.go`):**
+  - `func (d *DB) Descartados() *Descartados` — vista sobre la misma `*sql.DB` y reloj `d.reloj()`; su `Close()` es no-op y consulta `d.cerrado` bajo `d.mu` (orden de locks: `Descartados.mu` → `DB.mu`).
+  - `func OpenDescartados(dir string) (*Descartados, error)` — `dir == ""` ⇒ `ErrDirectorioVacio`; abre su propio `*DB` y es propietaria (`Close()` cierra la base, idempotente).
+  - `Descartar(provider, animeID, dismissedAt) (bool, error)` — valida no vacíos, `0` sella con `reloj().Unix()`, re-descarte actualiza `dismissed_at` y devuelve `(false, nil)` (sin `UPDATE` si el sello no cambia); cerrado ⇒ `(false, ErrCerrado)`.
+  - `DescartarClaves(claves, dismissedAt) (int, error)` — deduplica e ignora vacías, lote en una única transacción SQL, devuelve nuevas; cerrado ⇒ `(0, ErrCerrado)`.
+  - `Restaurar(provider, animeID) (bool, error)` / `RestaurarClaves(claves) (int, error)` — deduplica e ignora vacías, lote en una única transacción SQL; cerrado ⇒ `ErrCerrado`.
+  - `Vaciar() (int, error)` — borra todas las filas y devuelve `RowsAffected()`; cerrado ⇒ `(0, ErrCerrado)`.
+  - `DescartadoEn(provider, animeID) (int64, bool)` — cerrado o no encontrada ⇒ `(0, false)`.
+  - `Listar() []DescartadoRegistro` — nunca nil, copias, orden `dismissed_at DESC, provider ASC, anime_id ASC`; cerrado ⇒ slice vacío no nil.
+- **`DeleteEpisode` (`repository_progress.go`, ya en T118b):** borra solo el episodio indicado usando la expresión `CASE` de proveedor efectivo; tests cubren borrado selectivo, inexistente, `ErrCerrado` y proveedor vacío legado (`TestDeleteEpisodeProveedorVacioDesdeEpisodeID`).
+- **Tests nuevos (top-level, +4 sobre la línea base 496 → 500):** `TestMigracionV1AV2ConservaDatos` (`migrations_test.go`, +2 subtests de constraints en `TestConstraintsDeTablasSQLite`), `TestDescartadosCerradoDevuelveErrCerrado` y `TestDBDescartadosComparteConexionYCloseEsNoOp` (`descartados_test.go`), `TestDeleteEpisodeProveedorVacioDesdeEpisodeID` (`db_test.go`). Los tests de lote en `descartados_test.go` ahora validan atomicidad por rollback ante trigger SQLite.

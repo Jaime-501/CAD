@@ -99,8 +99,8 @@ func (d *DB) reloj() time.Time {
 
 // Close deja el almacén cerrado: vacía el WAL (best-effort), cierra la
 // conexión SQLite y hace que las llamadas posteriores a SaveProgress,
-// GetProgress, DeleteAnime, DeleteProvider o Clear devuelvan ErrCerrado
-// (LastPerAnime devuelve una lista vacía). Idempotente.
+// GetProgress, DeleteAnime, DeleteEpisode, DeleteProvider o Clear devuelvan
+// ErrCerrado (LastPerAnime devuelve una lista vacía). Idempotente.
 func (d *DB) Close() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()

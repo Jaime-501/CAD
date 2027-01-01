@@ -422,6 +422,140 @@ func TestPersistenciaTrasReabrir(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
+// Borrado de un episodio (T104).
+// ---------------------------------------------------------------------------
+
+func TestDeleteEpisodeBorraSoloEseEpisodio(t *testing.T) {
+	dir := t.TempDir()
+	d := abrir(t, dir)
+	for _, p := range []struct{ anime, episodio string }{
+		{"bleach", "jkanime:bleach:episode:1"},
+		{"bleach", "jkanime:bleach:episode:2"},
+		{"bleach", "animeav1:bleach:episode:1"},
+		{"naruto", "jkanime:naruto:episode:1"},
+	} {
+		if err := d.SaveProgress(progreso(p.anime, p.episodio)); err != nil {
+			t.Fatalf("SaveProgress(%s): %v", p.episodio, err)
+		}
+	}
+
+	borrados, err := d.DeleteEpisode("jkanime", "bleach", "jkanime:bleach:episode:1")
+	if err != nil {
+		t.Fatalf("DeleteEpisode: %v", err)
+	}
+	if borrados != 1 {
+		t.Errorf("borrados = %d; solo se pedía un episodio", borrados)
+	}
+
+	bleach, err := d.GetProgress("bleach")
+	if err != nil {
+		t.Fatalf("GetProgress(bleach): %v", err)
+	}
+	if len(bleach) != 2 {
+		t.Fatalf("bleach = %+v; quería sus otros dos episodios intactos", bleach)
+	}
+	quedan := make(map[string]bool, len(bleach))
+	for _, r := range bleach {
+		quedan[r.ProviderName()+"/"+r.EpisodeID] = true
+	}
+	if quedan["jkanime/jkanime:bleach:episode:1"] {
+		t.Error("el episodio borrado sigue en el historial")
+	}
+	// El mismo episodio de otro proveedor y el de otro anime no se tocan.
+	if !quedan["animeav1/animeav1:bleach:episode:1"] {
+		t.Error("el mismo slug de otro proveedor no debe borrarse")
+	}
+	if naruto, err := d.GetProgress("naruto"); err != nil || len(naruto) != 1 {
+		t.Errorf("naruto = %+v (err=%v); no debe tocarse", naruto, err)
+	}
+
+	// Persiste: al reabrir el mismo directorio sigue borrado.
+	if err := d.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	reabierta, err := Open(dir)
+	if err != nil {
+		t.Fatalf("reabrir: %v", err)
+	}
+	defer reabierta.Close()
+	if registros, err := reabierta.GetProgress("bleach"); err != nil || len(registros) != 2 {
+		t.Errorf("bleach en disco = %+v (err=%v); el borrado debía persistir", registros, err)
+	}
+	sinTemporales(t, dir)
+}
+
+func TestDeleteEpisodeInexistenteDevuelveCeroSinReescribir(t *testing.T) {
+	dir := t.TempDir()
+	d := abrir(t, dir)
+	if err := d.SaveProgress(progreso("bleach", "jkanime:bleach:episode:1")); err != nil {
+		t.Fatalf("SaveProgress: %v", err)
+	}
+	antes, err := d.GetProgress("bleach")
+	if err != nil {
+		t.Fatalf("GetProgress: %v", err)
+	}
+
+	for _, caso := range []struct{ proveedor, anime, episodio string }{
+		{"jkanime", "bleach", "jkanime:bleach:episode:2"},  // otro episodio
+		{"animeav1", "bleach", "jkanime:bleach:episode:1"}, // otro proveedor
+		{"jkanime", "naruto", "jkanime:bleach:episode:1"},  // otro anime
+	} {
+		borrados, err := d.DeleteEpisode(caso.proveedor, caso.anime, caso.episodio)
+		if err != nil {
+			t.Fatalf("DeleteEpisode(%+v): %v", caso, err)
+		}
+		if borrados != 0 {
+			t.Errorf("DeleteEpisode(%+v) = %d; no existe tal episodio", caso, borrados)
+		}
+	}
+	despues, err := d.GetProgress("bleach")
+	if err != nil || len(despues) != len(antes) {
+		t.Errorf("bleach = %+v (err=%v); el episodio debía seguir", despues, err)
+	}
+}
+
+func TestDeleteEpisodeCerradoDevuelveErrCerrado(t *testing.T) {
+	d := abrir(t, t.TempDir())
+	if err := d.SaveProgress(progreso("bleach", "jkanime:bleach:episode:1")); err != nil {
+		t.Fatalf("SaveProgress: %v", err)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if _, err := d.DeleteEpisode("jkanime", "bleach", "jkanime:bleach:episode:1"); !errors.Is(err, ErrCerrado) {
+		t.Errorf("DeleteEpisode tras Close = %v; quería ErrCerrado", err)
+	}
+}
+
+func TestDeleteEpisodeProveedorVacioDesdeEpisodeID(t *testing.T) {
+	d := abrir(t, t.TempDir())
+	if _, err := d.sqlDB.Exec(`
+		INSERT INTO watch_progress (
+			anime_id, episode_id, provider, "current_time", total_duration,
+			is_watched, anime_title, cover_url, episode_number, updated_at
+		) VALUES
+			('bleach', 'jkanime:bleach:episode:1', '', 10, 100, 0, 'Bleach', '', 1, 100),
+			('bleach', 'animeav1:bleach:episode:1', '', 10, 100, 0, 'Bleach', '', 1, 100)`); err != nil {
+		t.Fatalf("INSERT legado: %v", err)
+	}
+
+	borrados, err := d.DeleteEpisode("jkanime", "bleach", "jkanime:bleach:episode:1")
+	if err != nil {
+		t.Fatalf("DeleteEpisode: %v", err)
+	}
+	if borrados != 1 {
+		t.Fatalf("borrados = %d; quería 1", borrados)
+	}
+	restantes, err := d.GetProgress("bleach")
+	if err != nil {
+		t.Fatalf("GetProgress: %v", err)
+	}
+	if len(restantes) != 1 || restantes[0].EpisodeID != "animeav1:bleach:episode:1" {
+		t.Errorf("restantes = %+v; solo debía quedar animeav1:bleach:episode:1", restantes)
+	}
+}
+
+// ---------------------------------------------------------------------------
 // Concurrencia (con -race).
 // ---------------------------------------------------------------------------
 

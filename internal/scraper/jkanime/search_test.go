@@ -59,6 +59,17 @@ func TestSearchRutaYResultados(t *testing.T) {
 		t.Fatalf("resultados = %d, quería 10 (los del fixture)", len(got))
 	}
 
+	// Recuento exacto por tipo del listado (T101). Lo reproduce:
+	// grep -oE '<li class="anime">[^<]*</li>' testdata/search.html | sort | uniq -c
+	tipos := map[string]int{}
+	for _, a := range got {
+		tipos[a.Type]++
+	}
+	if tipos["series"] != 5 || tipos["movie"] != 4 || tipos["special"] != 1 ||
+		tipos["ova"] != 0 || tipos["ona"] != 0 || tipos[""] != 0 {
+		t.Errorf("tipos = %v, quería series=5 movie=4 special=1 (total 10)", tipos)
+	}
+
 	// El id es el slug del href, no una derivación del título.
 	esperados := []struct {
 		id, titulo string

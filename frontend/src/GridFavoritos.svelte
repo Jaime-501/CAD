@@ -27,6 +27,8 @@
       title: f.title,
       cover_url: f.cover_url,
       provider: f.provider,
+      // `Favorite` no guarda el tipo (T101/T102): la tarjeta no pinta insignia.
+      type: '',
     };
   }
 </script>

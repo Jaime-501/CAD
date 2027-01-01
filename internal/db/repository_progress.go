@@ -206,6 +206,38 @@ func (d *DB) DeleteAnime(provider, animeID string) (int, error) {
 	return int(n), nil
 }
 
+// DeleteEpisode borra el progreso de UN episodio concreto (T104) y devuelve
+// cuántos registros ha quitado. Se compara el proveedor con la expresión
+// efectiva de ProviderName() —también alcanza a los registros antiguos sin el
+// campo provider— y el anime_id y episode_id deben coincidir exactamente: el
+// mismo episodio de otro anime o de otro proveedor no se toca. No existe ⇒ 0
+// sin error. Cerrado ⇒ ErrCerrado. Mismo estilo que DeleteAnime.
+func (d *DB) DeleteEpisode(provider, animeID, episodeID string) (int, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if d.cerrado {
+		return 0, ErrCerrado
+	}
+	res, err := d.sqlDB.Exec(`
+		DELETE FROM watch_progress
+		WHERE anime_id = ?
+		  AND episode_id = ?
+		  AND (CASE
+		           WHEN provider <> '' THEN provider
+		           WHEN instr(episode_id, ':') > 0 THEN substr(episode_id, 1, instr(episode_id, ':') - 1)
+		           ELSE ''
+		       END) = ?`, animeID, episodeID, provider)
+	if err != nil {
+		return 0, fmt.Errorf("no pude borrar el episodio del historial: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("no pude contar los registros borrados: %w", err)
+	}
+	return int(n), nil
+}
+
 // DeleteProvider borra todos los registros de un proveedor y devuelve cuántos
 // han sido (T41). Mismas reglas que DeleteAnime (ProviderName, 0 sin error,
 // ErrCerrado).

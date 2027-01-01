@@ -6,7 +6,7 @@ import (
 )
 
 // EsquemaActual es la versión de esquema SQLite vigente (PRAGMA user_version).
-const EsquemaActual = 1
+const EsquemaActual = 2
 
 // esquemaV1 contiene las 4 tablas y los 4 índices oficiales de T100
 // (tareas/v1.6_PLAN.md §2).
@@ -56,10 +56,22 @@ var esquemaV1 = []string{
 		ON http_cache (expires_at);`,
 }
 
-// migrarEsquema lee PRAGMA user_version y aplica el esquema v1 de forma
-// transaccional si la base está en versión 0. Es idempotente: una base ya en
-// versión 1 no se toca. Una versión futura (> EsquemaActual) es un error en
-// español.
+// esquemaV2 añade la tabla continuar_descartados y su índice (T118c).
+var esquemaV2 = []string{
+	`CREATE TABLE IF NOT EXISTS continuar_descartados (
+		provider     TEXT    NOT NULL CHECK (provider <> ''),
+		anime_id     TEXT    NOT NULL CHECK (anime_id <> ''),
+		dismissed_at INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (provider, anime_id)
+	);`,
+	`CREATE INDEX IF NOT EXISTS idx_continuar_descartados_dismissed_at
+		ON continuar_descartados (dismissed_at DESC, provider ASC, anime_id ASC);`,
+}
+
+// migrarEsquema lee PRAGMA user_version y aplica las migraciones pendientes de
+// forma transaccional (v0 → v1 → v2, o v1 → v2). Es idempotente: una base ya
+// en EsquemaActual no se toca. Una versión futura (> EsquemaActual) es un
+// error en español.
 func migrarEsquema(sqlDB *sql.DB) error {
 	var version int
 	if err := sqlDB.QueryRow("PRAGMA user_version;").Scan(&version); err != nil {
@@ -69,7 +81,14 @@ func migrarEsquema(sqlDB *sql.DB) error {
 		return fmt.Errorf("versión de esquema SQLite %d no soportada (máxima %d)", version, EsquemaActual)
 	}
 	if version < 1 {
-		return aplicarEsquemaV1(sqlDB)
+		if err := aplicarEsquemaV1(sqlDB); err != nil {
+			return err
+		}
+	}
+	if version < 2 {
+		if err := aplicarEsquemaV2(sqlDB); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -93,6 +112,29 @@ func aplicarEsquemaV1(sqlDB *sql.DB) error {
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("no pude confirmar el esquema SQLite v1: %w", err)
+	}
+	return nil
+}
+
+// aplicarEsquemaV2 crea la tabla continuar_descartados, su índice y marca
+// user_version = 2 dentro de una única transacción.
+func aplicarEsquemaV2(sqlDB *sql.DB) error {
+	tx, err := sqlDB.Begin()
+	if err != nil {
+		return fmt.Errorf("no pude iniciar la transacción del esquema SQLite v2: %w", err)
+	}
+	defer tx.Rollback()
+
+	for _, sentencia := range esquemaV2 {
+		if _, err := tx.Exec(sentencia); err != nil {
+			return fmt.Errorf("no pude aplicar el esquema SQLite v2: %w", err)
+		}
+	}
+	if _, err := tx.Exec("PRAGMA user_version = 2;"); err != nil {
+		return fmt.Errorf("no pude fijar user_version del esquema SQLite v2: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("no pude confirmar el esquema SQLite v2: %w", err)
 	}
 	return nil
 }

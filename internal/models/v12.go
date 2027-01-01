@@ -18,6 +18,17 @@ func (f Favorite) Key() string {
 	return f.Provider + ":" + f.AnimeID
 }
 
+// ContinuarClave identifica una serie de «Continuar viendo» para las
+// operaciones de descarte y restauración en bloque (T105). No es un registro
+// del almacén de descartados (db.DescartadoRegistro, que además lleva el
+// sello): es la clave que arma el frontend desde $historial. La clave única es
+// proveedor + ":" + anime_id, como Favorite.Key (el slug se comparte entre
+// proveedores).
+type ContinuarClave struct {
+	Provider string `json:"provider"`
+	AnimeID  string `json:"anime_id"`
+}
+
 // HomeSection es una fila horizontal del Home ("En emisión", "Recién
 // agregados"…); lo que ofrece cada sitio lo decide su provider (T43/T44).
 type HomeSection struct {

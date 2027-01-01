@@ -7,7 +7,7 @@
    * color de marca y un indicador superior de 2 px (no depende solo del color).
    *
    * Cada destino dispara su callback: los cablea `App.svelte` (cambiar de
-   * pestaña, enfocar el buscador o abrir el cajón de historial). No lleva
+   * pestaña, enfocar el buscador o mostrar la pestaña Historial). No lleva
    * contador de favoritos (lo decide T75).
    */
   import Icono from './Icono.svelte';
@@ -22,13 +22,6 @@
   export let onHistorial: () => void = () => {};
 
   const TAM = 24 as const;
-
-  let botonHistorial: HTMLButtonElement | null = null;
-
-  /** Devuelve el foco al destino Historial (al cerrar el cajón; T73). */
-  export function enfocarHistorial(): void {
-    botonHistorial?.focus();
-  }
 </script>
 
 <nav class="barra-inferior" aria-label="Navegación principal">
@@ -69,7 +62,6 @@
     type="button"
     class="destino"
     aria-current={activo === 'historial' ? 'page' : undefined}
-    bind:this={botonHistorial}
     on:click={onHistorial}
   >
     <span class="indicador" aria-hidden="true"></span>
