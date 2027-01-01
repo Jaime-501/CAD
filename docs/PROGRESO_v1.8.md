@@ -1,9 +1,9 @@
-# PROGRESO — v1.6.0 (T99–T108)
+# PROGRESO — v1.8.0 (L99–L108 y T118a–T118e)
 
-Archivo histórico de la serie **v1.6.0** (rama `chore/higiene-v1.5`, preparada sin tag ni release).
-Aquí se conservan las notas largas movidas desde `PROGRESO.md` al cerrar la serie (regla T90).
+Archivo histórico de la serie **v1.8.0** (rama `integracion/v1.8.0`, preparada sin tag ni release).
+Aquí se conservan las notas de la serie local **Historial y tipo de anime** (`L99–L108`, originalmente `T99–T108` en `feature/tipo-historial`) y de la integración **T118a–T118e** movidas desde `PROGRESO.md` al cerrar la serie (regla T90).
 
-## Resumen por tarea
+## Resumen por tarea (serie local L99–L108)
 
 - **T99 — Cobertura real de `.chip` en `tactiles`:** `Chip.svelte` no se importaba en ninguna vista alcanzable (`0` usos de `<Chip>` en `frontend/src`). El modo pasó a medir Home (sano y error) + detalle con conteos por ancho y vista y un aviso cuando `.chip = 0`. Resuelto en T108 borrando `Chip.svelte` y quitando la expectativa `.chip`.
 - **T100 — Spike de `Type`:** informe en `docs/investigacion/tipo_anime.md`. Ambos sitios exponen el tipo en bruto (JKAnime: `<li class="anime">`, `var animes`, `<p class="badge">`; AnimeAV1: `results[].category`, `latestMedia[].category`, `media.category.slug`), pero `models.Anime` no tenía `Type`.
@@ -25,3 +25,16 @@ Aquí se conservan las notas largas movidas desde `PROGRESO.md` al cerrar la ser
   - `AnimeDetail.Type` en `internal/models/models.go`: comentario ya alineado con `NormalizeType` (no requirió edición).
   - `wails.json` → `1.6.0`, `CHANGELOG.md`, `AGENTS.md`, `docs/DESARROLLO.md`, `tareas/00_REGLAS.md`, `PROGRESO.md` y fichas T99–T108 movidas a `tareas/archivo/`.
   - Comprobaciones finales: `gofmt -l .` vacío, `go vet ./...` y `-tags integration` limpios, `go build ./...` OK, `go test -v -race -count=1 ./...` **466 `--- PASS`**, `npm run check` 0/0, `npm run build` OK, `.ts` **202** OK (46+45+50+48+13), `historial` **75/75**, `shell` **20/20**, `buscador` **56/56**, `tactiles` OK (0 aviso `.chip`). `git diff --name-only -- "*.go" frontend/wailsjs` vacío.
+
+## Integración v1.8.0 (T118a–T118e)
+
+- **T118a — Diagnóstico de solo lectura:** informe `docs/investigacion/integracion_main.md` detallando los 30 conflictos esperados al acoplar `origin/main` (SQLite + temas + ventana `Frameless`) sobre `feature/tipo-historial` (Historial + tipo de anime).
+- **T118b — Merge verde en `integracion/v1.8.0` (commit `63686f8`):** 30 conflictos resueltos: `DeleteEpisode` portado a `internal/db/repository_progress.go` con SQL `CASE eff_provider`; `internal/app/nucleo.go` conserva `cacheSQL` + `descartados`; `Chip.svelte` restaurado desde `origin/main`; `App.svelte` integra `BarraTitulo` + `inicializarTema` + `--titlebar-offset` sin cajón; `api.ts` expone **20 métodos Go** + 7 envoltorios de ventana nativa; `wails.json` = `1.8.0`; fichas locales movidas a `L*` en `tareas/archivo/`. Compuerta verde: **496** `--- PASS`, `npm run check` 0/0, `npm run build` OK, 7 tests `.ts` (**343** comprobaciones).
+- **T118c — Descartados en SQLite v2 y bindings:** `internal/db/migrations.go` sube `EsquemaActual = 2` (`continuar_descartados` + índice `idx_continuar_descartados_dismissed_at`, migración transaccional `v0→v1→v2` y `v1→v2`); nuevo `internal/db/repository_descartados.go` (`(*DB).Descartados()` vista compartida con `Close` no-op + `OpenDescartados` propietario, `ErrCerrado` tras `Close`); `internal/db/descartados.go` conserva solo tipos y helpers puros; `internal/app/nucleo.go` abre una única BD con `db.Open`. `wails generate module` sin diff en `frontend/wailsjs/**`. Go: 496 → **500** `--- PASS`.
+- **T118d — Scripts UI y verificación integrada:** `verificar_ui.mjs` (**22 modos**: `capturar` + 21 ramas con `historial` y `temas`, `LAUNCH_OPTS` en todos los `chromium.launch`, `reproductor` `main.contenedor` → `.contenedor`, `tactiles` vuelve a medir `.chip` en `VistaDetalle`) y `a11y_auditoria.mjs` (`A11Y_THEME`/`CHROME_PATH` + flujo Historial sin cajón) reconciliados. Verdes (10/14): `shell` 23/23, `cabecera` 39/39, `buscador` 61/61, `continuar` 43/43, `cta` 57/57, `orden` 89/89, `favoritos` 60/60, `historial` 75/75, `temas` 39/39, `siguiente` 59/59. `a11y_auditoria.mjs` (6/6 temas): `esmeralda`, `cyberpunk`, `cinnamoroll`, `pixelart` **0/0/0/0**; `cute` 6 falsos positivos de regex en anillo de `input` «Buscar anime»; `solido` 14 `fallosContraste` (conocido 4.47:1 `#6366f1`/`#ffffff`).
+- **T118e — Arreglos menores, docs y cierre v1.8.0:**
+  - `frontend/src/SelectorFuente.svelte`: `.filtro-idioma :global(.chip) { min-height: var(--tap); }` (44 px) — `reproductor` pasa de 43/54 a **45/54 OK** (los 9 NO restantes son solo extras/iframe del dev server sin proxy de vídeo).
+  - `docs/investigacion/ui/verificar_ui.mjs`: `MEDIR_TACTILES` filtra elementos ocultos (`display:none`/`visibility:hidden`/`offsetParent === null` salvo `fixed`/`0×0`) manteniendo anti falso verde para `.btn` y `.chip` — `tactiles` pasa a **0 NO** (`btn=4 chip=8` en 360/768/1280).
+  - `temas`: **39/39 OK** (`.marco` oscuro en todos los temas, `overflowH=0`).
+  - Docs actualizados: `CHANGELOG.md` (`## 1.8.0` conservando `1.7.0` y `1.6.0`), `AGENTS.md`, `docs/DESARROLLO.md`, `tareas/00_REGLAS.md`, `PROGRESO.md`, `docs/PROGRESO_v1.8.md`; fichas `T118b–T118e` movidas a `tareas/archivo/`.
+  - Compuerta final: `gofmt -l .` vacío, `go vet ./...` y `-tags integration` limpios, `CGO_ENABLED=0 go build ./...` OK, `go test -race -count=1 ./...` **12/12 paquetes OK**, `npm run check` 0/0, `npm run build` OK, 7 tests `.ts` **343** comprobaciones OK, `wails build -platform windows/amd64` OK (`build/bin/miapp.exe`, 17,672,704 bytes / 16.85 MB). Sin commit, sin tag ni push.

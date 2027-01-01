@@ -147,6 +147,9 @@
     align-items: center;
     gap: var(--sp-2);
   }
+  .filtro-idioma :global(.chip) {
+    min-height: var(--tap);
+  }
   .botones {
     display: flex;
     flex-wrap: wrap;

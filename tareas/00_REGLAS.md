@@ -42,13 +42,15 @@ internal/
     testdata/             # manifiestos .m3u8 de prueba
   cache/                  # caché en memoria con TTL                      (T21)
     cache.go
-  db/                     # persistencia SQLite comfort_anime.db (WAL, sin CGO) (T99–T103)
+  db/                     # persistencia SQLite comfort_anime.db (WAL, sin CGO) (T99–T103, T118c)
     driver_sqlite.go      registro del driver modernc.org/sqlite          (T99)
     sqlite.go             apertura, DSN, PRAGMAs y respaldo .db.bak       (T100)
-    migrations.go         PRAGMA user_version = 1 y DDL transaccional     (T100)
-    db.go                 DB compartida, Close (WAL) y sub-repositorios   (T101–T103)
-    repository_progress.go  repositorio watch_progress                    (T101)
+    migrations.go         PRAGMA user_version = 2 y DDL transaccional     (T100, T118c)
+    db.go                 DB compartida, Close (WAL) y sub-repositorios   (T101–T103, T118c)
+    repository_progress.go  repositorio watch_progress                    (T101, T118b)
     repository_favorites.go repositorio favorites                         (T101)
+    descartados.go        tipos y helpers puros de continuar_descartados  (T118c)
+    repository_descartados.go repositorio continuar_descartados (v2)      (T118c)
     importer.go           migración transaccional JSON → SQLite (.bak)    (T102)
     repository_cache.go   caché persistente L2 http_cache (Home/Detalle)  (T103)
 docs/
@@ -59,7 +61,7 @@ docs/
   DESARROLLO.md           # guía de desarrollo
   PROGRESO_v1.0.md … PROGRESO_v1.5.md  PROGRESO_v1.5.1.md  PROGRESO_v1.6.md  PROGRESO_v1.7.md  PROGRESO_embeds_adds.md  # historiales
 tareas/
-  archivo/                # fichas cerradas (T01–T117)
+  archivo/                # fichas cerradas (T01–T118e)
 frontend/
   index.html              # documento HTML (meta referrer no-referrer, lang="es")
   src/

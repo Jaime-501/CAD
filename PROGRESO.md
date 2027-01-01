@@ -1,10 +1,10 @@
-    # PROGRESO — Comfort Anime Desktop (T01–T117 hechas)
+    # PROGRESO — Comfort Anime Desktop (T01–T118e hechas)
 
 > Este archivo es la **memoria entre sesiones**. Cada sesión lo lee al inicio y lo actualiza al final.
 > Reglas y layout: `tareas/00_REGLAS.md`. Detalle de cada tarea: `tareas/Txx.md`.
 > Firmas reales por paquete: `docs/firmas/<paquete>.md` · Bitácora, desviaciones históricas y pendientes cerrados: `docs/BITACORA.md`.
 > **Si una firma de `docs/firmas` no coincide con el código, manda el código (`go doc`).**
-> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md`, `docs/PROGRESO_v1.6.md`, `docs/PROGRESO_v1.7.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.7.0 preparada** (T1–T117, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). Siguiente trabajo sin ficha: ver "Pendientes activos".
+> **Archivos históricos**: `docs/PROGRESO_v1.0.md` … `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md`, `docs/PROGRESO_v1.6.md`, `docs/PROGRESO_v1.7.md`, `docs/PROGRESO_v1.8.md` (uno por versión) y `docs/PROGRESO_embeds_adds.md` (informe de adds y T60–T63). Aquí solo queda lo vigente. **Estado del producto: v1.8.0 preparada** (T1–T118e, **sin tag ni release**); la última publicada es la **v1.4.0** (tag `v1.4.0`, `main`). Siguiente trabajo sin ficha: ver "Pendientes activos".
 
 ## Protocolo de sesión
 
@@ -108,6 +108,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T118b | Rama `integracion/v1.8.0` y merge verde de `origin/main` (SQLite + temas + serie Historial) | T118a |
 | [x] | T118c | Descartados en SQLite (esquema v1→v2), apertura única en `Nucleo` y bindings regenerados | T118b |
 | [x] | T118d | Reconciliar scripts UI (`verificar_ui.mjs` 22 modos, `a11y_auditoria.mjs` multi-tema + Historial) y verificar | T118c |
+| [x] | T118e | Arreglos menores (`SelectorFuente` 44 px, filtro ocultos en `tactiles`), docs y cierre v1.8.0 (regla T90) | T118d |
 
 ## Desviaciones que afectan a tareas futuras (resumen)
 
@@ -155,8 +156,17 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
   - **Verdes (10/14)**: `shell` 23/23 (ref. 20), `cabecera` 39/39, `buscador` 61/61 (ref. 56), `continuar` 43/43, `cta` 57/57, `orden` 89/89, `favoritos` 60/60, `historial` 75/75 (ref. 75), `temas` 39/39, `siguiente` 59/59.
   - **Con NO (4/14)**: `tactiles` (`.chip` 8/8 `40 px` OK en 360/768/1280; 4 NO por botones `0×0` ocultos de `.acciones-ficha` en 360/768 — `MEDIR_TACTILES` no filtra `offsetParent !== null`, artefacto de script); `estados` 98/102 (`360`/`1280`: `T65 revelado activo = 0`, `1280: cabecera 32` → `34`, `0 literales de color en *.svelte` → `SelectorTema`/`TarjetaEpisodio`/`VistaDetalle`/`VistaReproductor`: 3 hex + 6 rgb heredados de `origin/main`); `pantallacompleta` 65/68 (caso `M` OK; mismos 3 timings `F`/`F`/`H` conocidos de T116); `reproductor` 43/54 (filtros `Todos`/`SUB`/`DUB` a **40 px** vs 44 px exigido — hallazgo real de UI de T114; otros 10 NO de extras/iframe/cambio de chip dependientes del entorno dev sin proxy de vídeo).
   - **`a11y_auditoria.mjs` (6/6 temas, 12 vistas c/u, salida 0)**: `esmeralda`, `cyberpunk`, `cinnamoroll`, `pixelart` **0/0/0/0** (contraste/sinNombre/saltosH/focoSinAnillo); `cute` **6** `focoSinAnillo` (falso positivo de regex en `input` «Buscar anime»: anillo `rgba(219, 39, 119, 0.992)` sí presente en `pista`); `solido` **14** `fallosContraste`, todos el conocido **4.47:1** `#6366f1`/`#ffffff` (T108/T116). Historial OK en los 6 temas (`panelActivo`, `escapeMantienePanel`, `confirmacionVisible`, `focoEnCancelar`). Sin commit ni push.
+- **Cierre v1.8.0 (T118e)**: `SelectorFuente.svelte` sube los chips `Todos / SUB / DUB` a `min-height: var(--tap)` (44 px) → `reproductor` **45/54 OK** (9 NO restantes de extras/iframe sin proxy en dev); `verificar_ui.mjs` (`MEDIR_TACTILES`) excluye ocultos (`display:none`/`visibility:hidden`/`offsetParent === null` salvo `fixed`/`0×0`) con anti falso verde para `.btn` y `.chip` → `tactiles` **0 NO** (`btn=4 chip=8` en 360/768/1280); `temas` **39/39 OK**. `CHANGELOG.md` (`## 1.8.0`), `AGENTS.md`, `docs/DESARROLLO.md`, `tareas/00_REGLAS.md`, `docs/PROGRESO_v1.8.md` y fichas `T118b–T118e` archivadas. Compuerta verde: `gofmt -l .` vacío, `go vet ./...` y `-tags integration`, `CGO_ENABLED=0 go build ./...`, `go test -race -count=1 ./...` (12/12 paquetes), `npm run check` 0/0, `npm run build` OK, 7 tests `.ts` (**343** comprobaciones), `wails build -platform windows/amd64` OK (`build/bin/miapp.exe`, 17,672,704 bytes). Sin commit, tag ni push.
 
 ## Pendientes activos
+
+- **Pendientes conocidos de v1.8.0 (T118d/T118e)**:
+  - `detalle_jkanime` con título vacío (externo, detectado en L107b).
+  - Tope `maxItemsRecientes = 32` en Home de JKAnime (la tarjeta 33 `Special` del fixture no llega al Home).
+  - 9 literales de color fuera de tokens en `*.svelte` (`SelectorTema`, `TarjetaEpisodio`, `VistaDetalle`, `VistaReproductor`: 3 hex + 6 rgb).
+  - Tema `solido` con color por defecto `#6366f1` vs `#ffffff` da **4.47:1** (14 fallos en `a11y_auditoria.mjs`, conocido desde T108/T116).
+  - Regex de anillo de foco en `a11y_auditoria.mjs` marca 6 falsos positivos en `cute` (`input` «Buscar anime» sí tiene anillo `rgba(219, 39, 119, 0.992)`).
+  - Prueba manual con `build/bin/miapp.exe` (v1.8.0): validar migración/esquema SQLite v2 (`continuar_descartados`), pestaña «Historial» en móvil/escritorio, descarte con «Deshacer», filtros `Todos / SUB / DUB` táctiles, temas + `Frameless` y pantalla completa en vídeo real HLS/MP4.
 
 - **Checklist manual en Windows 11 con `build/bin/miapp.exe` (v1.7.0, humano)**: (a) controles de `BarraTitulo` (`Frameless`), arrastre desde la barra, doble clic para maximizar/restaurar, Aero Snap (`Win + ←/→`), redimensionado en bordes con límite `360×560`, esquinas redondeadas nativas, botón *Siempre encima* (pin) y cierre limpio; (b) cambio en vivo entre los 6 temas (`esmeralda`, `cyberpunk`, `cute`, `cinnamoroll`, `pixelart`, `solido` con color libre), verificando sincronización de marco claro/oscuro en Windows, `.marco` oscuro (`#05070e`) y texto legible en `.cargando-overlay` en los temas claros, además de persistencia tras cerrar/reabrir; (c) pantalla completa en vídeo HLS/MP4 (botón propio y `dblclick` sobre `<video>` → `.marco`), ocultación de `BarraTitulo`, chip «Siguiente ▸» visible y salida limpia con `Esc`.
 
