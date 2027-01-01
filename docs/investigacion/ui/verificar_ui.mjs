@@ -303,8 +303,8 @@ const MEDIR_SHELL = () => {
   };
 };
 
-// T73: lista de objetivos táctiles < 44 px visibles, marcando si son de la
-// barra inferior o del cajón (ninguno de esos dos debe aparecer en la lista).
+// T73/T107b: lista de objetivos táctiles < 44 px visibles, marcando si son de la
+// barra inferior o del panel Historial (ninguno de esos dos debe aparecer en la lista).
 const TACTILES_CHICOS = () => {
   const visibles = [...document.querySelectorAll('button, a, [role="button"], input')].filter(
     (b) => b.offsetParent !== null
@@ -322,7 +322,7 @@ const TACTILES_CHICOS = () => {
         h: Math.round(r.height),
         enBarra: !!b.closest('.barra-inferior'),
         enCta: !!b.closest('.barra-accion'),
-        enCajon: !!b.closest('.cajon'),
+        enHistorial: !!b.closest('#panel-historial'),
         enFilaContinuar: !!b.closest('.fila-continuar'),
       };
     })
@@ -780,20 +780,25 @@ async function shell() {
     await destino('Descubrir').click();
     await page.waitForTimeout(250);
 
-    // B5. Historial abre el cajón; Escape cierra y devuelve el foco.
+    // B5. T107b: Historial abre la pestaña/panel Historial (sin cajón modal).
     await destino('Historial').click();
-    await page.waitForTimeout(300);
-    check('Historial abre el cajón', await page.locator('.barra.cajon').isVisible());
-    await captura('cajon_360');
+    await page.waitForSelector('#panel-historial', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const panelHistActivo = await panelActivo('panel-historial').catch(() => false);
+    check('Historial abre la pestaña Historial', panelHistActivo, panelHistActivo);
+    const panelHistVisible = await page.locator('#panel-historial .historial').isVisible().catch(() => false);
+    check('panel Historial visible', panelHistVisible, panelHistVisible);
+    await captura('historial_360');
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    check('Escape cierra el cajón', !(await page.locator('.barra.cajon').isVisible().catch(() => false)));
-    const foco = await page.evaluate(() => {
+    await page.waitForTimeout(250);
+    const sigueActivo = await panelActivo('panel-historial').catch(() => false);
+    check('Escape mantiene activo el panel Historial (no es modal)', sigueActivo, sigueActivo);
+    const focoHist = await page.evaluate(() => {
       const el = document.activeElement;
       const d = el?.closest?.('.destino');
-      return d ? (d.textContent || '').trim() : null;
+      return d ? (d.textContent || '').trim() : el?.tagName?.toLowerCase() ?? null;
     });
-    check('Escape devuelve el foco a Historial', foco === 'Historial', foco);
+    log('shell B5 foco tras Escape en Historial:', focoHist);
 
     // B6. Barra oculta en el reproductor y reaparece al volver.
     await buscar(page, 'bleach');
@@ -856,33 +861,41 @@ async function shell() {
       check('T66/T67: scroll del detalle restaurado al volver', false, { yAntes });
     }
 
-    // B8. Toast sobre la barra (borrar y deshacer un historial).
-    await destino('Historial').click();
-    await page.waitForTimeout(400);
+    // B8. T107b: Toast sobre la barra inferior (descartar y deshacer desde la fila móvil).
+    let historialOriginalB8 = null;
     try {
-      const envoltorio = page.locator('.barra.cajon .envoltorio').first();
+      await destino('Descubrir').click();
+      await page.waitForTimeout(300);
+      historialOriginalB8 = await sembrarHistorial(page, 3);
+      await gotoApp(page);
+      await page.waitForSelector('.fila-continuar .envoltorio', { timeout: 30000 }).catch(() => {});
+      await page.waitForTimeout(300);
+      const envoltorio = page.locator('.fila-continuar .envoltorio').first();
       if (await envoltorio.count()) {
-        await envoltorio.hover(); // el ✕ solo es visible con hover/foco
-        await page.waitForTimeout(150);
         await envoltorio.locator('.borrar').click();
-        await page.waitForTimeout(300);
+        await page.waitForSelector('.toast', { timeout: 5000 });
         const toast = await page.evaluate(() => {
           const t = document.querySelector('.toast');
           const b = document.querySelector('.barra-inferior');
           if (!t) return null;
-          return { bottom: Math.round(t.getBoundingClientRect().bottom), topBarra: b ? Math.round(b.getBoundingClientRect().top) : null };
+          return {
+            bottom: Math.round(t.getBoundingClientRect().bottom),
+            topBarra: b ? Math.round(b.getBoundingClientRect().top) : null,
+          };
         });
         check('toast sobre la barra', !!toast && toast.topBarra !== null && toast.bottom <= toast.topBarra + 1, toast);
         await captura('toast_360');
-        await page.locator('.toast .accion').click().catch(() => {});
+        await page.locator('.toast .accion').click();
+        await page.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 5000 }).catch(() => {});
       } else {
-        check('toast sobre la barra', false, 'sin historial sembrado');
+        check('toast sobre la barra', false, 'sin filas en Continuar viendo tras sembrar');
       }
     } catch (e) {
       check('toast sobre la barra', false, e.message);
+    } finally {
+      await restaurarHistorial(page, historialOriginalB8).catch((e) => rep.errores.push(`restaurar historial B8: ${e.message}`));
     }
-    await page.keyboard.press('Escape').catch(() => {});
-    await page.waitForTimeout(4200); // deja que cualquier toast expire
+    await page.waitForTimeout(500);
 
     // B9. prefers-reduced-motion: sin transiciones en la barra.
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -895,14 +908,16 @@ async function shell() {
     );
     await page.emulateMedia({ reducedMotion: null });
 
-    // B10. Objetivos táctiles < 44 px (Home y cajón abierto).
+    // B10. T107b: Objetivos táctiles < 44 px (Home y panel Historial).
+    await destino('Descubrir').click();
+    await page.waitForTimeout(300);
     rep.tactiles = (await page.evaluate(TACTILES_CHICOS)).map((t) => ({ ...t, estado: 'home' }));
     await destino('Historial').click();
-    await page.waitForTimeout(300);
-    rep.tactiles = rep.tactiles.concat((await page.evaluate(TACTILES_CHICOS)).map((t) => ({ ...t, estado: 'cajon' })));
-    await page.keyboard.press('Escape').catch(() => {});
-    const malos = rep.tactiles.filter((t) => t.enBarra || t.enCajon);
-    check('ningún táctil <44 px en barra ni cajón', malos.length === 0, malos.slice(0, 5));
+    await page.waitForSelector('#panel-historial', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    rep.tactiles = rep.tactiles.concat((await page.evaluate(TACTILES_CHICOS)).map((t) => ({ ...t, estado: 'historial' })));
+    const malos = rep.tactiles.filter((t) => t.enBarra || t.enHistorial);
+    check('ningún táctil <44 px en barra ni panel Historial', malos.length === 0, malos.slice(0, 5));
   } catch (e) {
     rep.errores.push(e.message);
   }
@@ -1260,19 +1275,19 @@ async function buscador() {
     check('360: Descubrir activo al arrancar', await panelActivo('panel-descubrir'));
     check(
       '360: encabezado Favoritos no visible en Descubrir',
-      !(await page.locator('#panel-favoritos h2').isVisible().catch(() => false))
+      !(await page.locator('#panel-favoritos > h2').isVisible().catch(() => false))
     );
     await destino('Favoritos').click();
     await page.waitForTimeout(350);
     check('360: barra → panel Favoritos', await panelActivo('panel-favoritos'));
     const hFav = await page.evaluate(() => {
-      const h = document.querySelector('#panel-favoritos h2');
+      const h = document.querySelector('#panel-favoritos > h2');
       return h ? (h.textContent || '').trim() : null;
     });
     check('360: encabezado "Favoritos (N)"', /^Favoritos \(\d+\)$/.test(hFav ?? ''), hFav);
     check(
       '360: encabezado Favoritos visible en su panel',
-      await page.locator('#panel-favoritos h2').isVisible().catch(() => false)
+      await page.locator('#panel-favoritos > h2').isVisible().catch(() => false)
     );
     await captura('favoritos_360', true);
     await destino('Descubrir').click();
@@ -1799,19 +1814,24 @@ async function continuar() {
     { anime_id: 'one-piece', episode_id: 'jkanime:one-piece:episode:1100', current_time: 1300, total_duration: 1420, is_watched: true, provider: 'jkanime', anime_title: 'One Piece', cover_url: '', episode_number: 1100, updated_at: 1749999800 },
     { anime_id: 'bleach', episode_id: 'animeav1:bleach:episode:9', current_time: 900, total_duration: 1420, is_watched: false, provider: 'animeav1', anime_title: 'Bleach', cover_url: '', episode_number: 9, updated_at: 1749999940 },
   ];
+  let historialOriginal = null;
   const sembrar = async (semilla = SEMILLA) => {
     await gotoApp(page);
-    await page.evaluate(async (seed) => {
+    const orig = await page.evaluate(async (seed) => {
       const App = window.go?.main?.App;
       if (!App) throw new Error('puente window.go no disponible (usa localhost:34115)');
+      const originales = await App.GetProgress('');
       await App.ClearProgress();
       for (const s of seed) await App.SaveProgress(s);
+      return originales;
     }, semilla);
+    if (historialOriginal === null) historialOriginal = orig;
     await gotoApp(page);
     await page.waitForSelector('.fila-continuar .carrusel .tarjeta', { timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(500);
   };
 
+  try {
   // --- A. Geometría y estado por ancho ---
   await paso('A', async () => {
     await sembrar();
@@ -1933,32 +1953,42 @@ async function continuar() {
     check('D: al salir del reproductor la fila recarga el historial', antes !== despues, { antes, despues });
   });
 
-  // --- E. Sin historial la fila desaparece (sin hueco) y "Deshacer" la restaura ---
+  // --- E. T107b: descartar toda la fila móvil oculta la fila (sin hueco) y "Deshacer" la restaura ---
   await paso('E', async () => {
     await cargar({ w: 360, h: 740 });
-    await destino('Historial').click();
-    await page.waitForTimeout(400);
+    const iniciales = await page.locator('.fila-continuar .envoltorio').count();
+    if (iniciales === 0) {
+      check('E: sin historial la fila no está en el DOM', false, 'no había tarjetas iniciales para descartar');
+      check('E: sin historial el Home no deja hueco', false, 'no medido');
+      check('E: con "Deshacer" la fila reaparece', false, 'no medido');
+      return;
+    }
+    let descartados = 0;
     for (let i = 0; i < 6; i++) {
-      const pap = page.locator('.barra.cajon .grupo .papelera');
-      if ((await pap.count()) === 0) break;
-      await pap.first().click();
-      await page.waitForTimeout(600);
+      const borrar = page.locator('.fila-continuar .envoltorio .borrar');
+      if ((await borrar.count()) === 0) break;
+      await borrar.first().click();
+      descartados += 1;
+      await page.waitForSelector('.toast', { timeout: 5000 });
+      await page.waitForTimeout(350);
     }
     const vacio = await page.evaluate(() => ({
       fila: !!document.querySelector('.fila-continuar'),
       primerHijo: document.getElementById('panel-descubrir')?.firstElementChild?.className ?? null,
     }));
-    check('E: sin historial la fila no está en el DOM', !vacio.fila, vacio);
-    check('E: sin historial el Home no deja hueco', (vacio.primerHijo ?? '').includes('cabecera'), vacio.primerHijo);
-    await page.locator('.toast .accion').click().catch(() => {});
-    await page.waitForTimeout(800);
+    check('E: sin historial la fila no está en el DOM', descartados > 0 && !vacio.fila, { descartados, ...vacio });
+    check('E: sin historial el Home no deja hueco', descartados > 0 && (vacio.primerHijo ?? '').includes('cabecera'), vacio.primerHijo);
+    const deshacer = page.locator('.toast .accion');
+    if (await deshacer.count()) {
+      await deshacer.click();
+      await page.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(600);
+    }
     const tras = await page.evaluate(() => ({
       fila: !!document.querySelector('.fila-continuar'),
       tarjetas: document.querySelectorAll('.fila-continuar .carrusel .tarjeta').length,
     }));
     check('E: con "Deshacer" la fila reaparece', tras.fila && tras.tarjetas >= 1, tras);
-    await page.keyboard.press('Escape').catch(() => {});
-    await page.waitForTimeout(300);
   });
 
   // --- F. prefers-reduced-motion: sin transición en la tarjeta ---
@@ -1980,9 +2010,12 @@ async function continuar() {
     const nuevos = rep.tactiles.filter((t) => t.enFilaContinuar);
     check('G: 0 objetivos táctiles <44 px en la fila', nuevos.length === 0, nuevos);
   });
+  } finally {
+    await restaurarHistorial(page, historialOriginal).catch((e) => rep.errores.push(`restaurar historial: ${e.message}`));
+    await browser.close();
+  }
 
   writeFileSync(join(dirOut, 'continuar.json'), JSON.stringify(rep, null, 2));
-  await browser.close();
   return rep;
 }
 
@@ -2833,7 +2866,7 @@ async function cta() {
   const dirOut = process.argv[3] ?? 'docs/img/v1.4/cta';
   mkdirSync(dirOut, { recursive: true });
   const browser = await chromium.launch();
-  const rep = { anchos: [], tactiles: [], funciones: [], capturas: [], lote: null, sinProgreso: null, finScroll: null, scroll: null, cajon: null, errores: [] };
+  const rep = { anchos: [], tactiles: [], funciones: [], capturas: [], lote: null, sinProgreso: null, finScroll: null, scroll: null, destinoHistorial: null, errores: [] };
   const check = (nombre, ok, detalle) =>
     rep.funciones.push({ nombre, ok: !!ok, detalle: detalle === undefined ? null : detalle });
   const paso = async (nombre, fn) => {
@@ -2877,17 +2910,22 @@ async function cta() {
   const SEMILLA = [
     { anime_id: 'bleach', episode_id: 'animeav1:bleach:episode:9', current_time: 900, total_duration: 1420, is_watched: false, provider: 'animeav1', anime_title: 'Bleach', cover_url: '', episode_number: 9, updated_at: 1749999940 },
   ];
+  let historialOriginal = null;
   const sembrar = async () => {
     await gotoApp(page);
-    await page.evaluate(async (seed) => {
+    const orig = await page.evaluate(async (seed) => {
       const App = window.go?.main?.App;
       if (!App) throw new Error('puente window.go no disponible (usa localhost:34115)');
+      const originales = await App.GetProgress('');
       await App.ClearProgress();
       for (const s of seed) await App.SaveProgress(s);
+      return originales;
     }, SEMILLA);
+    if (historialOriginal === null) historialOriginal = orig;
     await page.waitForTimeout(300);
   };
 
+  try {
   // --- A. Geometría por ancho (con progreso: Bleach de AnimeAV1) ---
   await paso('A', async () => {
     await sembrar();
@@ -3033,35 +3071,39 @@ async function cta() {
     check('E: el texto de la CTA no cambia al llegar el resto de lotes', primero === final.texto, { primero, final });
   });
 
-  // --- F. El cajón de Historial cubre la CTA ---
+  // --- F. T107b: sin cajón modal; la CTA responde y el destino Historial sale del detalle ---
   await paso('F', async () => {
     await abrir('animeav1', 360);
-    await destino('Historial').click();
-    await page.waitForSelector('.barra.cajon', { timeout: 10000 });
-    await page.waitForTimeout(400);
-    const cubre = await page.evaluate(() => {
+    const antes = await page.evaluate(() => {
       const cta = document.querySelector('.barra-accion');
       const cajon = document.querySelector('.barra.cajon');
-      if (!cta || !cajon) return { hayCta: !!cta, hayCajon: !!cajon };
+      if (!cta) return { hayCta: false, hayCajon: !!cajon };
       const r = cta.getBoundingClientRect();
-      const x = Math.round(r.left + r.width / 2);
-      const y = Math.round(r.top + r.height / 2);
-      const top = document.elementFromPoint(x, y);
+      const top = document.elementFromPoint(Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2));
       return {
         hayCta: true,
-        hayCajon: true,
-        ctaZ: getComputedStyle(cta).zIndex,
-        cajonZ: getComputedStyle(cajon).zIndex,
-        topEnCajon: !!(top && top.closest('.cajon')),
+        hayCajon: !!cajon,
         topEnCta: !!(top && top.closest('.barra-accion')),
       };
     });
-    rep.cajon = cubre;
-    check('F: con el cajón abierto, el punto de la CTA cae en el cajón', cubre.hayCajon && cubre.topEnCajon && !cubre.topEnCta, cubre);
-    check('F: z-index del cajón > z-index de la CTA', Number(cubre.cajonZ) > Number(cubre.ctaZ), { cajonZ: cubre.cajonZ, ctaZ: cubre.ctaZ });
-    await captura('detalle_360_cajon');
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
+    check('F: en detalle no existe el cajón retirado', !antes.hayCajon, antes);
+    check('F: con CTA visible, el centro de la CTA cae en .barra-accion', antes.hayCta && antes.topEnCta, antes);
+
+    await destino('Historial').click();
+    await page.waitForSelector('#panel-historial', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const tras = await page.evaluate(() => {
+      const p = document.getElementById('panel-historial');
+      const cta = document.querySelector('.barra-accion');
+      return {
+        panelActivo: !!p && !p.classList.contains('inactivo'),
+        hayCta: !!cta,
+        hayCajon: !!document.querySelector('.barra.cajon'),
+      };
+    });
+    rep.destinoHistorial = { antes, tras };
+    check('F: destino Historial sale del detalle y activa #panel-historial', tras.panelActivo && !tras.hayCta && !tras.hayCajon, tras);
+    await captura('detalle_360_historial');
   });
 
   // --- G. prefers-reduced-motion: la CTA no transiciona ---
@@ -3084,9 +3126,12 @@ async function cta() {
     check('H: ningún táctil <44 px dentro de la CTA', enCta.length === 0, enCta);
     log('cta táctiles <44:', rep.tactiles.length);
   });
+  } finally {
+    await restaurarHistorial(page, historialOriginal).catch((e) => rep.errores.push(`restaurar historial: ${e.message}`));
+    await browser.close();
+  }
 
   writeFileSync(join(dirOut, 'cta.json'), JSON.stringify(rep, null, 2));
-  await browser.close();
   return rep;
 }
 
@@ -5477,7 +5522,8 @@ const MEDIR_TOAST = () => {
   const d = document.documentElement;
   const gutter = parseFloat(getComputedStyle(d).getPropertyValue('--gutter')) || 0;
   const bar = document.querySelector('.barra-inferior');
-  const cajon = document.querySelector('.barra.cajon');
+  const lateral = document.querySelector('#barra-historial');
+  const historial = document.querySelector('#panel-historial');
   const cta = document.querySelector('.barra-accion');
   const enPunto = (x, y) => {
     const p = document.elementFromPoint(x, y);
@@ -5485,7 +5531,8 @@ const MEDIR_TOAST = () => {
     return {
       tag: p.tagName,
       enToast: !!p.closest('.toast'),
-      enCajon: !!p.closest('.barra.cajon'),
+      enLateral: !!p.closest('#barra-historial'),
+      enHistorial: !!p.closest('#panel-historial'),
       enCta: !!p.closest('.barra-accion'),
     };
   };
@@ -5534,9 +5581,10 @@ const MEDIR_TOAST = () => {
     alpha,
     opaco: alpha === 1,
     zIndex: cs.zIndex,
-    cajonZ: cajon ? getComputedStyle(cajon).zIndex : null,
+    lateralZ: lateral ? getComputedStyle(lateral).zIndex : null,
     ctaZ: cta ? getComputedStyle(cta).zIndex : null,
-    cajonAbierto: !!(cajon && cajon.getClientRects().length > 0),
+    lateralVisible: !!(lateral && lateral.getClientRects().length > 0),
+    historialVisible: !!(historial && !historial.classList.contains('inactivo') && historial.getClientRects().length > 0),
     ctaVisible: !!(cta && cta.getClientRects().length > 0),
     centroEnToast: enPunto(r.left + r.width / 2, r.top + r.height / 2),
     solapeCta,
@@ -5756,7 +5804,7 @@ async function prepararToqueDeslizar(page) {
   // congela el valor al iniciar el toque; sin fijarlo antes, el gesto táctil
   // emulado por CDP recibe `pointercancel` al segundo move.
   await page.evaluate(() => {
-    document.querySelectorAll('.barra.cajon .envoltorio').forEach((el) => {
+    document.querySelectorAll('#barra-historial .envoltorio').forEach((el) => {
       el.style.touchAction = 'pan-y';
     });
   });
@@ -5778,14 +5826,22 @@ async function arrastrarTactil(page, rect, dx, dy, pasos = 10) {
   await page.waitForTimeout(350);
 }
 
-async function abrirCajon(page) {
-  await page.locator('.barra-inferior .destino', { hasText: 'Historial' }).click();
-  await page.waitForSelector('.barra.cajon .envoltorio', { timeout: 15000 });
+async function abrirHistorialPanel(page, ancho = 360) {
+  if (ancho < 900) {
+    await page.locator('.barra-inferior .destino', { hasText: 'Historial' }).click();
+  } else {
+    await page.locator('#pestana-historial').click();
+  }
+  await page.waitForSelector('#panel-historial', { timeout: 15000 });
   await page.waitForTimeout(250);
 }
 
-async function contarHistorial(page) {
-  return page.evaluate(() => document.querySelectorAll('.barra.cajon .envoltorio').length);
+async function contarContinuarLateral(page) {
+  return page.evaluate(() => document.querySelectorAll('#barra-historial .envoltorio').length);
+}
+
+async function contarContinuarFila(page) {
+  return page.evaluate(() => document.querySelectorAll('.fila-continuar .envoltorio').length);
 }
 
 async function favoritos() {
@@ -5938,6 +5994,92 @@ async function favoritos() {
   try {
     await paso('C', async () => {
       historialOriginal = await sembrarHistorial(control, 12);
+
+      // C1 (1280): deslizar horizontal/vertical/corto en la barra lateral (#barra-historial).
+      const ctx1280 = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        hasTouch: true,
+        deviceScaleFactor: 1,
+      });
+      const pL = await ctx1280.newPage();
+      await gotoApp(pL);
+      await pL.waitForSelector('#barra-historial .envoltorio', { timeout: 15000 });
+      const n0 = await contarContinuarLateral(pL);
+      check('lateral 1280: historial sembrado', n0 >= 10, n0);
+      rep.deslizar.inicial = n0;
+
+      await prepararToqueDeslizar(pL);
+      const primera = await pL.locator('#barra-historial .envoltorio').first().boundingBox();
+      if (!primera) {
+        check('deslizar horizontal ≥96: descarta', false, 'sin boundingBox en #barra-historial .envoltorio');
+      } else {
+        await arrastrarTactil(pL, primera, -120, 0);
+        await pL.waitForSelector('.toast', { timeout: 5000 });
+        const n1 = await contarContinuarLateral(pL);
+        rep.deslizar.horizontal = { antes: n0, despues: n1 };
+        check('deslizar horizontal ≥96: descarta', n1 === n0 - 1, { antes: n0, despues: n1 });
+        await pL.locator('.toast .accion').click();
+        await pL.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 5000 });
+        await pL.waitForTimeout(400);
+        const n2 = await contarContinuarLateral(pL);
+        rep.deslizar.deshacer = n2;
+        check('deslizar: Deshacer restaura', n2 === n0, { antes: n0, despues: n2 });
+      }
+
+      await pL.evaluate(() => {
+        const c = document.querySelector('#barra-historial .cuerpo');
+        if (c) c.scrollTop = 0;
+      });
+      await pL.waitForTimeout(200);
+      const cuerpoAntes = await pL.evaluate(() => document.querySelector('#barra-historial .cuerpo')?.scrollTop ?? 0);
+      await prepararToqueDeslizar(pL);
+      const vertical = await pL.locator('#barra-historial .envoltorio').first().boundingBox();
+      if (!vertical) {
+        check('deslizar vertical: hace scroll', false, 'sin boundingBox');
+        check('deslizar vertical: no descarta', false, 'sin boundingBox');
+      } else {
+        await arrastrarTactil(pL, vertical, 0, -80);
+        await pL.waitForTimeout(450);
+        const cuerpoDespues = await pL.evaluate(() => document.querySelector('#barra-historial .cuerpo')?.scrollTop ?? 0);
+        const n3 = await contarContinuarLateral(pL);
+        const hayToastVertical = await pL.locator('.toast').count();
+        rep.deslizar.vertical = { scrollTop: [cuerpoAntes, cuerpoDespues], antes: n0, despues: n3, toast: hayToastVertical };
+        check('deslizar vertical: hace scroll', cuerpoDespues > cuerpoAntes, [cuerpoAntes, cuerpoDespues]);
+        check('deslizar vertical: no descarta', n3 === n0 && hayToastVertical === 0, { antes: n0, despues: n3, toast: hayToastVertical });
+      }
+
+      await pL.evaluate(() => {
+        const c = document.querySelector('#barra-historial .cuerpo');
+        if (c) c.scrollTop = 0;
+      });
+      await pL.waitForTimeout(200);
+      await prepararToqueDeslizar(pL);
+      const corta = await pL.locator('#barra-historial .envoltorio').first().boundingBox();
+      if (!corta) {
+        check('deslizar 40 px: no descarta', false, 'sin boundingBox');
+        check('deslizar 40 px: vuelve a su sitio', false, 'sin boundingBox');
+      } else {
+        await arrastrarTactil(pL, corta, -40, 0);
+        await pL.waitForTimeout(350);
+        const n4 = await contarContinuarLateral(pL);
+        const vuelta = await pL.evaluate(() => {
+          const el = document.querySelector('#barra-historial .envoltorio');
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: Math.round(r.x * 100) / 100, transform: getComputedStyle(el).transform, opacity: getComputedStyle(el).opacity };
+        });
+        const hayToastCorto = await pL.locator('.toast').count();
+        rep.deslizar.corto = { antes: n0, despues: n4, vuelta, toast: hayToastCorto };
+        check('deslizar 40 px: no descarta', n4 === n0 && hayToastCorto === 0, { antes: n0, despues: n4, toast: hayToastCorto });
+        check(
+          'deslizar 40 px: vuelve a su sitio',
+          vuelta !== null && Math.abs(vuelta.x - corta.x) <= 1 && vuelta.opacity === '1',
+          vuelta
+        );
+      }
+      await ctx1280.close();
+
+      // C2 (360): toast con descarte desde la fila móvil (.fila-continuar .envoltorio .borrar).
       const ctx = await browser.newContext({
         viewport: { width: 360, height: 740 },
         hasTouch: true,
@@ -5947,134 +6089,69 @@ async function favoritos() {
       const p = await ctx.newPage();
       await gotoApp(p);
       await p.waitForSelector('.fila .carrusel .tarjeta', { timeout: 60000 }).catch(() => {});
+      await p.waitForSelector('.fila-continuar .envoltorio', { timeout: 30000 });
       rep.home = rep.home ?? (await p.evaluate(() => {
         const t = document.querySelector('.fila .carrusel .tarjeta');
         return t ? Math.round(t.getBoundingClientRect().height * 100) / 100 : null;
       }));
-      await buscar(p, 'bleach');
-      await abrirDetalle(p, 'animeav1');
-      rep.detalle360 = await p.evaluate(() => {
-        const t = document.querySelector('.rejilla .celda .tarjeta');
-        return t ? Math.round(t.getBoundingClientRect().height * 100) / 100 : null;
-      });
 
-      await abrirCajon(p);
-      const n0 = await contarHistorial(p);
-      check('cajón: historial sembrado', n0 >= 10, n0);
-      rep.deslizar.inicial = n0;
-
-      await prepararToqueDeslizar(p);
-      const primera = await p.locator('.barra.cajon .envoltorio').first().boundingBox();
-      await arrastrarTactil(p, primera, -120, 0);
+      const nAntesToast = await contarContinuarFila(p);
+      const primeraAntes = await p.locator('.fila-continuar .envoltorio .borrar').first().getAttribute('aria-label');
+      await p.locator('.fila-continuar .envoltorio .borrar').first().click();
       await p.waitForSelector('.toast', { timeout: 5000 });
-      const n1 = await contarHistorial(p);
-      rep.deslizar.horizontal = { antes: n0, despues: n1 };
-      check('deslizar horizontal ≥96: borra', n1 === n0 - 1, { antes: n0, despues: n1 });
-      await p.locator('.toast .accion').click();
-      await p.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 5000 });
-      await p.waitForTimeout(400);
-      const n2 = await contarHistorial(p);
-      rep.deslizar.deshacer = n2;
-      check('deslizar: Deshacer restaura', n2 === n0, { antes: n0, despues: n2 });
-
-      await p.evaluate(() => {
-        const c = document.querySelector('.barra.cajon .cuerpo');
-        if (c) c.scrollTop = 0;
-      });
-      await p.waitForTimeout(200);
-      const cuerpoAntes = await p.evaluate(() => document.querySelector('.barra.cajon .cuerpo').scrollTop);
-      await prepararToqueDeslizar(p);
-      const vertical = await p.locator('.barra.cajon .envoltorio').first().boundingBox();
-      await arrastrarTactil(p, vertical, 0, -80);
-      await p.waitForTimeout(450);
-      const cuerpoDespues = await p.evaluate(() => document.querySelector('.barra.cajon .cuerpo').scrollTop);
-      const n3 = await contarHistorial(p);
-      const hayToastVertical = await p.locator('.toast').count();
-      rep.deslizar.vertical = { scrollTop: [cuerpoAntes, cuerpoDespues], antes: n0, despues: n3, toast: hayToastVertical };
-      check('deslizar vertical: hace scroll', cuerpoDespues > cuerpoAntes, [cuerpoAntes, cuerpoDespues]);
-      check('deslizar vertical: no borra', n3 === n0 && hayToastVertical === 0, { antes: n0, despues: n3, toast: hayToastVertical });
-
-      await p.evaluate(() => {
-        const c = document.querySelector('.barra.cajon .cuerpo');
-        if (c) c.scrollTop = 0;
-      });
-      await p.waitForTimeout(200);
-      await prepararToqueDeslizar(p);
-      const corta = await p.locator('.barra.cajon .envoltorio').first().boundingBox();
-      await arrastrarTactil(p, corta, -40, 0);
-      await p.waitForTimeout(350);
-      const n4 = await contarHistorial(p);
-      const vuelta = await p.evaluate(() => {
-        const el = document.querySelector('.barra.cajon .envoltorio');
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return { x: Math.round(r.x * 100) / 100, transform: getComputedStyle(el).transform, opacity: getComputedStyle(el).opacity };
-      });
-      const hayToastCorto = await p.locator('.toast').count();
-      rep.deslizar.corto = { antes: n0, despues: n4, vuelta, toast: hayToastCorto };
-      check('deslizar 40 px: no borra', n4 === n0 && hayToastCorto === 0, { antes: n0, despues: n4, toast: hayToastCorto });
-      check(
-        'deslizar 40 px: vuelve a su sitio',
-        vuelta !== null && Math.abs(vuelta.x - corta.x) <= 1 && vuelta.opacity === '1',
-        vuelta
-      );
-
-      const nAntesToast = await contarHistorial(p);
-      await p.evaluate(() => document.querySelector('.barra.cajon .envoltorio .borrar').click());
-      await p.waitForSelector('.toast', { timeout: 5000 });
+      const nTrasToast = await contarContinuarFila(p);
+      const primeraDespues = await p.locator('.fila-continuar .envoltorio .borrar').first().getAttribute('aria-label').catch(() => null);
       const m = await p.evaluate(MEDIR_TOAST);
-      const nTrasToast = await contarHistorial(p);
       rep.toast['360'] = m;
       check('toast 360: bottom ≥ alto de la barra', m.bottomCss >= m.altoBarra, { bottom: m.bottomCss, barra: m.altoBarra });
       check('toast 360: no tapa la barra', m.rect.bottom <= m.topBarra + 1, { bottom: m.rect.bottom, topBarra: m.topBarra });
       check('toast 360: botones ≥44×44', m.botones.length === 2 && m.botones.every((b) => b.w >= 44 && b.h >= 44), m.botones);
       check('toast 360: fondo opaco', m.opaco === true && m.alpha === 1, { bg: m.bg, alpha: m.alpha });
       check('toast 360: ancho ≤ viewport − 2·gutter', m.ancho <= m.maxAncho + 1, { ancho: m.ancho, max: m.maxAncho });
-      check('toast 360: sobre el cajón abierto', m.cajonAbierto && m.centroEnToast?.enToast === true, m.centroEnToast);
-      check(
-        'toast 360: z-index sobre cajón y CTA',
-        Number(m.zIndex) >= Number(m.cajonZ) && m.ctaVisible && m.solapeCta?.enToast === true,
-        { z: m.zIndex, cajonZ: m.cajonZ, ctaZ: m.ctaZ, solape: m.solapeCta }
-      );
-      check('toast: borrar descuenta historial', nTrasToast === nAntesToast - 1, { antes: nAntesToast, despues: nTrasToast });
+      check('toast 360: centro clicable en toast', m.centroEnToast?.enToast === true, m.centroEnToast);
+      check('toast 360: descarte quita el anime de la fila', primeraDespues !== primeraAntes || nTrasToast === nAntesToast - 1, { antes: nAntesToast, despues: nTrasToast, primeraAntes, primeraDespues });
       await p.waitForTimeout(350);
       await captura(p, 'toast_360');
 
-      await p.keyboard.press('Escape');
-      await p.waitForTimeout(350);
-      const mCerrado = await p.evaluate(MEDIR_TOAST);
-      check('toast 360: sigue sobre la CTA al cerrar el cajón', mCerrado?.ctaVisible && mCerrado?.centroEnToast?.enToast === true, mCerrado?.centroEnToast);
       await p.locator('.toast .accion').click();
       await p.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 5000 });
       await p.waitForTimeout(400);
-      await abrirCajon(p);
-      const nDeshacer = await contarHistorial(p);
-      check('toast 360: Deshacer restaura', nDeshacer === nAntesToast, { antes: nAntesToast, despues: nDeshacer });
+      const nDeshacer = await contarContinuarFila(p);
+      const primeraRestaurada = await p.locator('.fila-continuar .envoltorio .borrar').first().getAttribute('aria-label').catch(() => null);
+      check('toast 360: Deshacer restaura', nDeshacer === nAntesToast && primeraRestaurada === primeraAntes, { antes: nAntesToast, despues: nDeshacer, primeraAntes, primeraRestaurada });
 
-      await p.evaluate(() => document.querySelector('.barra.cajon .envoltorio .borrar').click());
+      await p.locator('.fila-continuar .envoltorio .borrar').first().click();
       await p.waitForSelector('.toast', { timeout: 5000 });
-      const nAuto = await contarHistorial(p);
+      const nAuto = await contarContinuarFila(p);
       await p.waitForTimeout(5400);
       const toastAuto = await p.locator('.toast').count();
       rep.toast.autoCierre = { tras5s: toastAuto, historial: nAuto };
       check('toast: se cierra solo a los 5 s', toastAuto === 0, toastAuto);
 
-      await p.evaluate(() => document.querySelector('.barra.cajon .envoltorio .borrar').click());
+      await p.locator('.fila-continuar .envoltorio .borrar').first().click();
       await p.waitForSelector('.toast', { timeout: 5000 });
-      const nCerrar = await contarHistorial(p);
+      const nCerrar = await contarContinuarFila(p);
       await p.locator('.toast .cerrar').click();
       await p.waitForFunction(() => !document.querySelector('.toast'), null, { timeout: 5000 });
       rep.toast.cerrar = { historial: nCerrar };
       check('toast: ✕ lo cierra', (await p.locator('.toast').count()) === 0, nCerrar);
 
       await p.emulateMedia({ reducedMotion: 'reduce' });
-      await p.evaluate(() => document.querySelector('.barra.cajon .envoltorio .borrar').click());
+      await p.locator('.fila-continuar .envoltorio .borrar').first().click();
       await p.waitForSelector('.toast', { timeout: 5000 });
       const mReduced = await p.evaluate(MEDIR_TOAST);
       rep.toast.reduced = mReduced;
       check('reduced-motion: sin animación de entrada', mReduced.animationName === 'none', mReduced.animationName);
       check('reduced-motion: botones sin transición', mReduced.botones.every((b) => duracionCorta(b.transitionDuration)), mReduced.botones);
       await p.locator('.toast .cerrar').click();
+
+      // También comprobar detalle 360 (altura de tarjeta de episodio para regresión).
+      await buscar(p, 'bleach');
+      await abrirDetalle(p, 'animeav1');
+      rep.detalle360 = await p.evaluate(() => {
+        const t = document.querySelector('.rejilla .celda .tarjeta');
+        return t ? Math.round(t.getBoundingClientRect().height * 100) / 100 : null;
+      });
       await ctx.close();
     });
 
@@ -6087,8 +6164,8 @@ async function favoritos() {
       });
       const p = await ctx.newPage();
       await gotoApp(p);
-      await abrirCajon(p);
-      await p.evaluate(() => document.querySelector('.barra.cajon .envoltorio .borrar').click());
+      await p.waitForSelector('.fila-continuar .envoltorio', { timeout: 30000 });
+      await p.locator('.fila-continuar .envoltorio .borrar').first().click();
       await p.waitForSelector('.toast', { timeout: 5000 });
       const m = await p.evaluate(MEDIR_TOAST);
       rep.toast['390'] = m;
@@ -6096,6 +6173,7 @@ async function favoritos() {
       check('toast 390: botones ≥44×44', m.botones.length === 2 && m.botones.every((b) => b.w >= 44 && b.h >= 44), m.botones);
       check('toast 390: fondo opaco', m.opaco === true && m.alpha === 1, { bg: m.bg, alpha: m.alpha });
       check('toast 390: ancho ≤ viewport − 2·gutter', m.ancho <= m.maxAncho + 1, { ancho: m.ancho, max: m.maxAncho });
+      await p.locator('.toast .accion').click().catch(() => {});
       await ctx.close();
     });
 
@@ -6754,9 +6832,9 @@ const MEDIR_ERROR_HOME = () => {
   return r;
 };
 
-const MEDIR_CAJON_CARGANDO = () => {
-  const cuerpo = document.querySelector('.barra .cuerpo');
-  if (!cuerpo) return { err: 'sin cajón' };
+const MEDIR_LATERAL_CARGANDO = () => {
+  const cuerpo = document.querySelector('#barra-historial .cuerpo');
+  if (!cuerpo) return { err: 'sin barra lateral' };
   const wrappers = [...cuerpo.querySelectorAll(':scope > .esqueleto')];
   const piezas = wrappers.map((w) =>
     [...w.querySelectorAll('.esqueleto')].map((el) => {
@@ -6787,9 +6865,13 @@ async function abrirDetalleEstado(page) {
   await page.waitForTimeout(700);
 }
 
-async function abrirCajonEstado(page) {
-  await page.locator('.barra-inferior .destino', { hasText: 'Historial' }).click();
-  await page.waitForSelector('.barra.cajon', { timeout: 15000 });
+async function abrirHistorialEstado(page, ancho = 360) {
+  if (ancho < 900) {
+    await page.locator('.barra-inferior .destino', { hasText: 'Historial' }).click();
+  } else {
+    await page.locator('#pestana-historial').click();
+  }
+  await page.waitForSelector('#panel-historial', { timeout: 15000 });
   await page.waitForTimeout(250);
 }
 
@@ -6802,7 +6884,7 @@ async function estados() {
     homeError: [],
     detalleError: null,
     reproductorError: null,
-    cajon: {},
+    historial: {},
     velos: {},
     reduced: null,
     literales: null,
@@ -6938,13 +7020,22 @@ async function estados() {
         throw new Error('Fallo forzado de GetVideoSources');
       };
     } else if (escenario === 'historial') {
+      stubs.GetHistorialCompleto = fallo('GetHistorialCompleto');
       stubs.GetRecentProgress = fallo('GetRecentProgress');
     } else if (escenario === 'historial-vacio') {
+      stubs.GetHistorialCompleto = async () => {
+        cuenta.GetHistorialCompleto = (cuenta.GetHistorialCompleto ?? 0) + 1;
+        return [];
+      };
       stubs.GetRecentProgress = async () => {
         cuenta.GetRecentProgress = (cuenta.GetRecentProgress ?? 0) + 1;
         return [];
       };
     } else if (escenario === 'historial-lento') {
+      stubs.GetHistorialCompleto = async () => {
+        cuenta.GetHistorialCompleto = (cuenta.GetHistorialCompleto ?? 0) + 1;
+        return new Promise(() => {});
+      };
       stubs.GetRecentProgress = async () => {
         cuenta.GetRecentProgress = (cuenta.GetRecentProgress ?? 0) + 1;
         return new Promise(() => {});
@@ -7088,50 +7179,56 @@ async function estados() {
     await page.waitForSelector('.error-caja .estado-vista', { timeout: 15000 });
   });
 
-  // F. Cajón en error, vacío y cargando (360).
+  // F. T107b: Historial en error, vacío y cargando + esqueletos en la barra lateral (1280).
+  // Nota: `.fondo-cajon` / `--scrim-strong` se retiraron con el cajón en T107a.
+  // Los 3 esqueletos 48×68 (12/10/4) viven en `BarraLateral.svelte` (1280 px),
+  // mientras que `VistaHistorial.svelte` usa `EstadoVista variante="cargando"`.
   await paso('F', async () => {
-    await page.setViewportSize({ width: 360, height: 740 });
+    await page.setViewportSize({ width: 1280, height: 800 });
     await gotoForzado('historial');
-    await abrirCajonEstado(page);
-    await page.waitForSelector('.barra.cajon .estado-vista.variante-error', { timeout: 15000 });
-    const med = await page.evaluate(MEDIR_ESTADO, '.barra.cajon .cuerpo');
-    rep.cajon.error = med;
-    rep.velos.cajon = await page.evaluate(MEDIR_VELO, '.fondo-cajon');
-    check('360: cajón error con título', med.titulo === 'No se pudo cargar el historial', med.titulo);
-    check('360: cajón error sin overflow', med.overflowH === 0, med.overflowH);
-    check('360: Reintentar del cajón ≥44 px', med.botones[0] && med.botones[0].h >= 44, med.botones[0]);
-    check('360: velo del cajón con --scrim-strong', rep.velos.cajon === 'rgba(0, 0, 0, 0.75)', rep.velos.cajon);
-    const antes = await page.evaluate(() => window.__forzadoCuenta.GetRecentProgress ?? 0);
-    await page.locator('.barra.cajon .btn').click();
+    await abrirHistorialEstado(page, 1280);
+    await page.waitForSelector('#panel-historial .cuerpo-historial .estado-vista.variante-error', { timeout: 15000 });
+    const med = await page.evaluate(MEDIR_ESTADO, '#panel-historial .cuerpo-historial');
+    rep.historial.error = med;
+    check('1280: historial error con título', med.titulo === 'No se pudo cargar el historial', med.titulo);
+    check('1280: historial error sin overflow', med.overflowH === 0, med.overflowH);
+    check('1280: Reintentar del historial ≥44 px', med.botones[0] && med.botones[0].h >= 44, med.botones[0]);
+    const antes = await page.evaluate(() => window.__forzadoCuenta.GetHistorialCompleto ?? 0);
+    await page.locator('#panel-historial .cuerpo-historial .btn').click();
     await page.waitForTimeout(400);
-    const despues = await page.evaluate(() => window.__forzadoCuenta.GetRecentProgress ?? 0);
-    check('360: Reintentar del cajón repite la carga', despues > antes, { antes, despues });
-    await capturaForzada('cajon_error_360');
+    const despues = await page.evaluate(() => window.__forzadoCuenta.GetHistorialCompleto ?? 0);
+    check('1280: Reintentar del historial repite la carga', despues > antes, { antes, despues });
+    await capturaForzada('historial_error_1280');
 
     await gotoForzado('historial-vacio');
-    await abrirCajonEstado(page);
-    await page.waitForSelector('.barra.cajon .estado-vista.variante-vacio', { timeout: 15000 });
-    const vacio = await page.evaluate(MEDIR_ESTADO, '.barra.cajon .cuerpo');
-    rep.cajon.vacio = vacio;
-    check('360: cajón vacío con texto', vacio.titulo === 'Aún no hay nada que retomar.', vacio.titulo);
-    check('360: cajón vacío sin overflow', vacio.overflowH === 0, vacio.overflowH);
-    await capturaForzada('cajon_vacio_360');
+    await abrirHistorialEstado(page, 1280);
+    await page.waitForSelector('#panel-historial .cuerpo-historial .estado-vista.variante-vacio', { timeout: 15000 });
+    const vacio = await page.evaluate(MEDIR_ESTADO, '#panel-historial .cuerpo-historial');
+    rep.historial.vacio = vacio;
+    check('1280: historial vacío con título', vacio.titulo === 'Aún no hay historial', vacio.titulo);
+    check('1280: historial vacío sin overflow', vacio.overflowH === 0, vacio.overflowH);
+    await capturaForzada('historial_vacio_1280');
 
     await gotoForzado('historial-lento');
-    await abrirCajonEstado(page);
-    await page.waitForSelector('.barra.cajon .cuerpo > .esqueleto', { timeout: 15000 });
-    const cargando = await page.evaluate(MEDIR_CAJON_CARGANDO);
-    rep.cajon.cargando = cargando;
-    check('360: cajón con 3 esqueletos', cargando.wrappers === 3, cargando.wrappers);
+    await abrirHistorialEstado(page, 1280);
+    await page.waitForSelector('#panel-historial .cuerpo-historial .estado-vista.variante-cargando', { timeout: 15000 });
+    const busy = await page.evaluate(() => document.querySelector('#panel-historial .cuerpo-historial')?.getAttribute('aria-busy') ?? null);
+    check('1280: historial cargando con aria-busy=true', busy === 'true', busy);
+
+    // Esqueletos migrados desde el cajón a la barra lateral de escritorio (#barra-historial).
+    await page.waitForSelector('#barra-historial .cuerpo > .esqueleto', { timeout: 15000 });
+    const cargando = await page.evaluate(MEDIR_LATERAL_CARGANDO);
+    rep.historial.cargando = { ariaBusy: busy, lateral: cargando };
+    check('1280: barra lateral con 3 esqueletos', cargando.wrappers === 3, cargando.wrappers);
     const piezas = cargando.piezas?.[0] ?? [];
     const medidas = piezas.map((p) => `${p.w}×${p.h}`);
-    check('360: esqueleto conserva 48×68 y líneas 12/10/4', piezas.length === 4 && piezas[0].w === 48 && piezas[0].h === 68 && piezas[1].h === 12 && piezas[2].h === 10 && piezas[3].h === 4, medidas);
-    await capturaForzada('cajon_cargando_360');
+    check('1280: esqueleto lateral conserva 48×68 y líneas 12/10/4', piezas.length === 4 && piezas[0].w === 48 && piezas[0].h === 68 && piezas[1].h === 12 && piezas[2].h === 10 && piezas[3].h === 4, medidas);
+    await capturaForzada('historial_cargando_1280');
   });
 
   // G. prefers-reduced-motion: sin transiciones ni animación de esqueleto.
   await paso('G', async () => {
-    await page.setViewportSize({ width: 360, height: 740 });
+    await page.setViewportSize({ width: 1280, height: 800 });
     await gotoForzado('home');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForSelector('.error-proveedor .btn', { timeout: 15000 });
@@ -7140,9 +7237,8 @@ async function estados() {
       return { duracion: s.transitionDuration, propiedad: s.transitionProperty };
     });
     await gotoForzado('historial-lento');
-    await abrirCajonEstado(page);
-    await page.waitForSelector('.barra.cajon .esqueleto', { timeout: 15000 });
-    const anim = await page.evaluate(() => getComputedStyle(document.querySelector('.barra.cajon .esqueleto .esqueleto')).animationName);
+    await page.waitForSelector('#barra-historial .esqueleto .esqueleto', { timeout: 15000 });
+    const anim = await page.evaluate(() => getComputedStyle(document.querySelector('#barra-historial .esqueleto .esqueleto')).animationName);
     rep.reduced = { ...trans, anim };
     check('reduced-motion: Btn sin transición', duracionCorta(trans.duracion) || trans.propiedad === 'none', `${trans.duracion} / ${trans.propiedad}`);
     check('reduced-motion: esqueleto sin animación', anim === 'none', anim);
@@ -7804,7 +7900,7 @@ if (modo === 'comparar') {
   }
   console.log(`\nTáctiles <44 px visibles (${rep.tactiles.length}):`);
   for (const t of rep.tactiles) {
-    console.log(`- ${t.estado}: ${t.texto} ${t.w}×${t.h}${t.enBarra ? ' [BARRA]' : ''}${t.enCajon ? ' [CAJÓN]' : ''}`);
+    console.log(`- ${t.estado}: ${t.texto} ${t.w}×${t.h}${t.enBarra ? ' [BARRA]' : ''}${t.enHistorial ? ' [HISTORIAL]' : ''}`);
   }
   if (rep.errores.length) console.log('\nErrores:', rep.errores);
   console.log(`\nCapturas (docs/img/v1.4/shell/): ${rep.capturas.join(', ') || 'ninguna'}`);
@@ -7972,7 +8068,7 @@ if (modo === 'comparar') {
   console.log('Lote JKAnime:', JSON.stringify(rep.lote));
   console.log('Fin de scroll (CTA vs última celda):', JSON.stringify(rep.finScroll));
   console.log('Scroll T66/T67:', JSON.stringify(rep.scroll));
-  console.log('Cajón:', JSON.stringify(rep.cajon));
+  console.log('Destino Historial:', JSON.stringify(rep.destinoHistorial));
   console.log('\n| comprobación | ok | detalle |');
   console.log('|---|:--:|---|');
   for (const f of rep.funciones)
@@ -8142,7 +8238,7 @@ if (modo === 'comparar') {
   }
   console.log('\nDetalle en error:', JSON.stringify(rep.detalleError));
   console.log('Reproductor en error:', JSON.stringify(rep.reproductorError));
-  console.log('Cajón:', JSON.stringify(rep.cajon));
+  console.log('Historial:', JSON.stringify(rep.historial));
   console.log('Velos:', JSON.stringify(rep.velos));
   console.log('Reduced-motion:', JSON.stringify(rep.reduced));
   console.log('Literales:', JSON.stringify(rep.literales));
