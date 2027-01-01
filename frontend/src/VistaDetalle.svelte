@@ -17,11 +17,19 @@
   } from './stores';
   import { atras, claveScroll, navegarA, recuperarScroll, seleccion } from './views';
   import { isNarrow } from './ui';
-  import { COLUMNAS_POR_DEFECTO } from './ventana';
+  import {
+    buscarIndicePorNumeroEpisodio,
+    calcularRangosEpisodios,
+    COLUMNAS_POR_DEFECTO,
+    type RangoEpisodios,
+  } from './ventana';
   import { medirColumnas, revelar } from './revelar';
   import BarraAccion from './BarraAccion.svelte';
   import BotonFavorito from './BotonFavorito.svelte';
+  import Btn from './Btn.svelte';
   import CabeceraVista from './CabeceraVista.svelte';
+  import Chip from './Chip.svelte';
+  import Esqueleto from './Esqueleto.svelte';
   import EstadoVista from './EstadoVista.svelte';
   import Insignia from './Insignia.svelte';
   import Icono from './Icono.svelte';
@@ -174,13 +182,72 @@
   // la fuente de la CTA, de `episodioContinuar` y de la restauración de scroll.
   let ordenDesc = false;
   $: episodiosVista = ordenDesc ? [...episodios].reverse() : episodios;
-  $: if ($currentAnimeID) ordenDesc = false;
+  $: if ($currentAnimeID) {
+    ordenDesc = false;
+    rangoActivo = 0;
+    saltoValor = '';
+  }
   function alternarOrden(): void {
     ordenDesc = !ordenDesc;
   }
 
+  // T113: navegación rápida por rangos (scroll directo sin desmontar celdas,
+  // preservando content-visibility y la restauración de scroll T66/T67).
+  let rangoActivo = 0;
+  let saltoValor = '';
+  $: rangos = calcularRangosEpisodios(episodios.map((e) => e.number));
+
+  function desplazarAIndiceVista(idx: number, enfocar = false): void {
+    if (!rejillaEl || idx < 0) return;
+    const celda = rejillaEl.children[idx] as HTMLElement | undefined;
+    if (!celda) return;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    celda.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+    if (enfocar) {
+      const tarjeta = celda.querySelector<HTMLElement>('.tarjeta');
+      tarjeta?.focus({ preventScroll: true });
+    }
+  }
+
+  function irARango(r: RangoEpisodios): void {
+    rangoActivo = r.indice;
+    const idxVista = ordenDesc ? episodiosVista.length - r.finIndice : r.inicioIndice;
+    desplazarAIndiceVista(idxVista, false);
+  }
+
+  function alSaltarEpisodio(e: KeyboardEvent): void {
+    if (e.key !== 'Enter') return;
+    const objetivo = Number(saltoValor);
+    const idxVista = buscarIndicePorNumeroEpisodio(
+      episodiosVista.map((ep) => ep.number),
+      objetivo
+    );
+    if (idxVista < 0) return;
+    if (rangos.length > 1) {
+      const idxAsc = ordenDesc ? episodiosVista.length - 1 - idxVista : idxVista;
+      const encontrado = rangos.find((x) => idxAsc >= x.inicioIndice && idxAsc < x.finIndice);
+      if (encontrado) rangoActivo = encontrado.indice;
+    }
+    desplazarAIndiceVista(idxVista, true);
+  }
+
   // T67: reintenta la restauración pendiente con cada cambio de la lista.
   $: intentarRestaurarScroll(episodios.length, $episodesComplete);
+
+  // T112: total real de episodios (evita mostrar "0 episodios" en JKAnime
+  // mientras `total_episodes` llega en 0 y la lista real viene por AJAX).
+  $: totalEpisodiosVisible =
+    $currentDetail && $currentDetail.total_episodes > 0
+      ? $currentDetail.total_episodes
+      : episodios.length;
+
+  // T112: recuento de episodios marcados como vistos para el resumen desktop.
+  $: vistosCount = episodios.filter((ep) => $progressMap[ep.id]?.is_watched).length;
 
   /** Tipo del detalle en texto amable (T34): `tv-anime` → `TV`; vacío si no hay. */
   $: tipoEtiqueta = etiquetaTipo($currentDetail?.type ?? '');
@@ -284,7 +351,7 @@
   });
 </script>
 
-<main class="contenedor" class:con-cta={$isNarrow && $currentDetail && episodios.length > 0}>
+<div class="contenedor" class:con-cta={$isNarrow && $currentDetail && episodios.length > 0}>
   <CabeceraVista
     fija
     nivel={1}
@@ -306,10 +373,38 @@
   {#if error}
     <EstadoVista variante="error" titulo="No se pudo cargar el detalle" texto={error} />
   {:else if cargando && !$currentDetail}
-    <EstadoVista variante="cargando" titulo="Cargando detalle…" />
+    <section
+      class="ficha ficha-esqueleto"
+      role="status"
+      aria-busy="true"
+      aria-label="Cargando detalle"
+    >
+      <div class="esqueleto-portada">
+        <Esqueleto ancho="210px" alto="315px" radio="var(--r-lg)" />
+      </div>
+      <div class="esqueleto-datos">
+        <div class="esqueleto-chips">
+          <Esqueleto ancho="88px" alto="24px" radio="var(--r-full)" />
+          <Esqueleto ancho="54px" alto="24px" radio="var(--r-full)" />
+          <Esqueleto ancho="104px" alto="24px" radio="var(--r-full)" />
+        </div>
+        <div class="esqueleto-lineas">
+          <Esqueleto ancho="100%" alto="16px" radio="var(--r-sm)" />
+          <Esqueleto ancho="96%" alto="16px" radio="var(--r-sm)" />
+          <Esqueleto ancho="88%" alto="16px" radio="var(--r-sm)" />
+          <Esqueleto ancho="62%" alto="16px" radio="var(--r-sm)" />
+        </div>
+      </div>
+    </section>
   {:else if $currentDetail}
     <section class="ficha">
       {#if $currentDetail.cover !== ''}
+        <div
+          class="ficha-backdrop"
+          aria-hidden="true"
+          style:background-image={`url("${$currentDetail.cover}")`}
+        ></div>
+        <div class="ficha-scrim" aria-hidden="true"></div>
         <div class="portada-marco">
           <img class="portada" src={$currentDetail.cover} alt={$currentDetail.title} />
         </div>
@@ -333,10 +428,12 @@
               {$currentDetail.status}
             </Insignia>
           {/if}
-          <Insignia tono="neutro">
-            {$currentDetail.total_episodes}
-            {$currentDetail.total_episodes === 1 ? 'episodio' : 'episodios'}
-          </Insignia>
+          {#if totalEpisodiosVisible > 0}
+            <Insignia tono="neutro">
+              {totalEpisodiosVisible}
+              {totalEpisodiosVisible === 1 ? 'episodio' : 'episodios'}
+            </Insignia>
+          {/if}
         </div>
         {#if $currentDetail.genres?.length}
           <ul class="generos">
@@ -361,38 +458,61 @@
             </button>
           {/if}
         {/if}
-        <button
-          type="button"
-          class="continuar"
-          disabled={!episodioContinuar}
-          on:click={continuar}
-        >
-          {#if episodioContinuar}
-            Continuar · Ep. {episodioContinuar.number}
-          {:else}
-            Continuar
+        <div class="acciones-ficha">
+          <Btn onClick={accion.accion} disabled={!episodioContinuar && !episodioInicio}>
+            <Icono slot="icono-izq" nombre="play" tam={20} />
+            {accion.etiqueta}
+          </Btn>
+          {#if episodioContinuar && episodioInicio && episodioContinuar.id !== episodioInicio.id}
+            <Btn variante="secundario" onClick={reiniciar}>
+              Reiniciar · Ep. {episodioInicio.number}
+            </Btn>
           {/if}
-        </button>
+          {#if vistosCount > 0}
+            <span class="resumen-progreso">{vistosCount} de {totalEpisodiosVisible} vistos</span>
+          {/if}
+        </div>
       </div>
     </section>
 
     <div class="fila-titular">
       <h2 class="titular">Episodios {#if episodios.length > 0}({episodios.length}){/if}</h2>
       {#if episodios.length > 1}
-        <button
-          type="button"
-          class="orden"
-          aria-label={ordenDesc
-            ? 'Ordenar del más antiguo al más reciente'
-            : 'Ordenar del más reciente al más antiguo'}
-          aria-pressed={ordenDesc}
-          on:click={alternarOrden}
-        >
-          <Icono nombre={ordenDesc ? 'orden-asc' : 'orden-desc'} tam={20} />
-          <span class="orden-texto">{ordenDesc ? 'Más antiguos' : 'Más recientes'}</span>
-        </button>
+        <div class="controles-episodios">
+          {#if rangos.length > 1}
+            <input
+              type="number"
+              class="salto-ep"
+              min="1"
+              placeholder="Ir a ep…"
+              aria-label="Ir al episodio número"
+              bind:value={saltoValor}
+              on:keydown={alSaltarEpisodio}
+            />
+          {/if}
+          <button
+            type="button"
+            class="orden"
+            aria-label={ordenDesc
+              ? 'Ordenar del más antiguo al más reciente'
+              : 'Ordenar del más reciente al más antiguo'}
+            aria-pressed={ordenDesc}
+            on:click={alternarOrden}
+          >
+            <Icono nombre={ordenDesc ? 'orden-asc' : 'orden-desc'} tam={20} />
+            <span class="orden-texto">{ordenDesc ? 'Más antiguos' : 'Más recientes'}</span>
+          </button>
+        </div>
       {/if}
     </div>
+
+    {#if rangos.length > 1}
+      <div class="barra-rangos" role="group" aria-label="Saltar a rango de episodios">
+        {#each rangos as r (r.indice)}
+          <Chip activo={rangoActivo === r.indice} onClick={() => irARango(r)}>{r.etiqueta}</Chip>
+        {/each}
+      </div>
+    {/if}
 
     {#if $episodesError !== ''}
       <p class="aviso">No se pudieron cargar todos los episodios: {$episodesError}</p>
@@ -416,7 +536,7 @@
   {:else}
     <EstadoVista variante="vacio" titulo="Sin detalle disponible." />
   {/if}
-</main>
+</div>
 
 {#if $isNarrow && $currentDetail && episodios.length > 0}
   <BarraAccion
@@ -437,16 +557,79 @@
     margin: 0 auto;
   }
   .ficha {
+    position: relative;
+    overflow: hidden;
     display: flex;
     gap: var(--sp-5);
     margin-bottom: 2rem;
     background: var(--surface-card);
-    border: 1px solid var(--border-subtle);
+    border: var(--border-width, 1px) solid var(--border);
     border-radius: var(--r-xl);
     box-shadow: var(--sh-card);
     padding: var(--sp-4);
   }
+  .ficha-backdrop {
+    position: absolute;
+    inset: -24px;
+    background-size: cover;
+    background-position: center 25%;
+    filter: blur(var(--blur-lg)) saturate(1.2);
+    opacity: 0.24;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .ficha-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(
+      --hero-scrim,
+      linear-gradient(
+        105deg,
+        rgba(9, 13, 22, 0.9) 15%,
+        rgba(15, 23, 42, 0.76) 60%,
+        rgba(9, 13, 22, 0.95) 100%
+      )
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .ficha-backdrop {
+      display: none;
+    }
+    .ficha {
+      background: var(--bg-1);
+    }
+  }
+  .esqueleto-portada {
+    flex-shrink: 0;
+    width: 210px;
+    max-width: 100%;
+  }
+  .esqueleto-portada :global(.esqueleto) {
+    max-width: 100%;
+  }
+  .esqueleto-datos {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+    padding-top: var(--sp-1);
+  }
+  .esqueleto-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+  }
+  .esqueleto-lineas {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
   .portada-marco {
+    position: relative;
+    z-index: 1;
     box-sizing: border-box;
     flex-shrink: 0;
     width: 220px;
@@ -466,8 +649,12 @@
     background: var(--bg-2);
   }
   .datos {
+    position: relative;
+    z-index: 1;
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
   .metadatos {
     display: flex;
@@ -522,19 +709,16 @@
     font-weight: var(--fw-semibold);
     cursor: pointer;
   }
-  .continuar {
-    padding: 10px var(--sp-4);
-    border-radius: var(--r-md);
-    border: none;
-    background: var(--brand-500);
-    color: var(--on-brand);
-    font-weight: bold;
-    cursor: pointer;
+  .acciones-ficha {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--sp-3);
+    margin-top: auto;
   }
-  .continuar:disabled {
-    background: var(--bg-2);
+  .resumen-progreso {
     color: var(--text-3);
-    cursor: not-allowed;
+    font-size: var(--fs-sm);
   }
   .fila-titular {
     display: flex;
@@ -542,6 +726,55 @@
     justify-content: space-between;
     gap: var(--sp-3);
     margin: 0 0 1rem;
+  }
+  .controles-episodios {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    flex-shrink: 0;
+  }
+  .salto-ep {
+    box-sizing: border-box;
+    width: 96px;
+    min-height: var(--tap);
+    padding: 0 var(--sp-2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface-chip);
+    color: var(--text-1);
+    font: inherit;
+    font-size: var(--fs-sm);
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  .salto-ep::placeholder {
+    color: var(--text-3);
+  }
+  .salto-ep::-webkit-outer-spin-button,
+  .salto-ep::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .salto-ep:focus-visible {
+    outline: none;
+    border-color: var(--border-accent);
+    box-shadow: var(--ring);
+  }
+  .barra-rangos {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: var(--sp-2);
+    overflow-x: auto;
+    margin: 0 0 var(--sp-4);
+    padding-bottom: var(--sp-1);
+    scrollbar-width: none;
+  }
+  .barra-rangos::-webkit-scrollbar {
+    display: none;
+  }
+  .barra-rangos :global(.chip) {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
   .titular {
     margin: 0;
@@ -580,9 +813,13 @@
     }
   }
   @media (min-width: 900px) {
-    .orden {
+    .orden,
+    .salto-ep {
       height: 36px;
       min-height: 36px;
+    }
+    .salto-ep {
+      width: 108px;
     }
   }
   @media (hover: hover) and (pointer: fine) {
@@ -617,6 +854,7 @@
   .celda {
     display: flex;
     flex-direction: column;
+    scroll-margin-top: calc(var(--titlebar-offset, 0px) + 72px);
   }
   .celda :global(.tarjeta) {
     flex: 1 1 auto;
@@ -663,9 +901,12 @@
     .contenedor {
       padding: 0 var(--gutter) var(--sp-4);
     }
-    /* T80: el botón "Continuar" en línea se sustituye por la CTA fija. */
-    .continuar {
+    /* T80/T112: la fila de acciones desktop se oculta; manda la CTA fija. */
+    .acciones-ficha {
       display: none;
+    }
+    .esqueleto-portada {
+      align-self: center;
     }
     /* T80: deja hueco para la CTA fija (solo cuando está visible). */
     .contenedor.con-cta {

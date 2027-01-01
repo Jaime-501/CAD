@@ -113,21 +113,18 @@ func TestHistorialRecienteFiltraDescartadas(t *testing.T) {
 	})
 
 	t.Run("updated_at cero nunca reaparece", func(t *testing.T) {
-		e := nuevoEntornoContinuar(t)
+		e := nuevoEntorno(t, &proveedorFalso{nombre: proveedorPrincipal})
 		// Un registro anterior a T41 no tiene fecha: SaveProgress ya lo
-		// sellaría, así que se escribe el historial a mano antes de abrirlo.
+		// sellaría, así que se escribe historial.json ANTES del primer Arrancar
+		// para que la migración JSON→SQLite (T102) lo importe con updated_at=0.
 		historialViejo := `[{"anime_id":"bleach","episode_id":"jkanime:bleach:episode:1",` +
 			`"current_time":10,"total_duration":100,"is_watched":false,"provider":"jkanime",` +
 			`"anime_title":"Bleach","cover_url":"","episode_number":1,"updated_at":0}]`
 		if err := os.WriteFile(filepath.Join(e.dirHistorial, "historial.json"), []byte(historialViejo), 0o644); err != nil {
 			t.Fatalf("escribir historial viejo: %v", err)
 		}
-		// Se cierra y se vuelve a abrir para cargar el archivo escrito.
-		if err := e.n.Cerrar(); err != nil {
-			t.Fatalf("cerrar: %v", err)
-		}
 		if err := e.n.Arrancar(e.emis.emitir); err != nil {
-			t.Fatalf("reabrir: %v", err)
+			t.Fatalf("arrancar: %v", err)
 		}
 		descartarConSello(t, e, proveedorPrincipal, "bleach", 1000)
 

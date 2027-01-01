@@ -13,6 +13,7 @@
   import type { models } from './api';
   import { deslizar } from './deslizar';
   import { formatearTiempo, fraccionProgreso, numeroDeEpisodio, tituloVisible } from './historial';
+  import Icono from './Icono.svelte';
 
   export let item: models.WatchProgress;
   export let onOpen: (item: models.WatchProgress) => void = () => {};
@@ -99,9 +100,7 @@
     aria-label="Quitar de Continuar viendo {titulo}"
     on:click={onBorrar}
   >
-    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
-      <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" fill="none" />
-    </svg>
+    <Icono nombre="cerrar" tam={16} />
   </button>
 </div>
 
@@ -119,8 +118,8 @@
     gap: 10px;
     /* Margen derecho para que el texto no quede bajo el ✕ (T51). */
     padding: var(--sp-2) 36px var(--sp-2) var(--sp-2);
-    background: transparent;
-    border: none;
+    background: var(--surface-card);
+    border: var(--border-width, 1px) solid var(--border-subtle);
     border-radius: var(--r-md);
     color: var(--text-1);
     font-family: inherit;
@@ -132,8 +131,8 @@
     background: var(--surface-chip-hover);
   }
   .tarjeta:focus-visible {
-    outline: 2px solid var(--brand-400);
-    outline-offset: -2px;
+    outline: none;
+    box-shadow: var(--ring);
   }
   .tarjeta:disabled {
     cursor: default;
@@ -152,8 +151,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 22px;
-    font-weight: bold;
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-bold);
     color: var(--text-3);
   }
   .datos {
@@ -164,7 +163,7 @@
     gap: var(--sp-1);
   }
   .titulo {
-    font-size: 13px;
+    font-size: var(--fs-sm);
     line-height: 1.3;
     /* Máximo 2 líneas con elipsis. */
     display: -webkit-box;
@@ -193,7 +192,7 @@
     background: var(--brand-500);
   }
   .mensaje {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--text-3);
   }
   /* ✕ de borrar (T51): oculto hasta hover o foco dentro del envoltorio; en
@@ -227,8 +226,8 @@
     border-color: var(--danger);
   }
   .borrar:focus-visible {
-    outline: 2px solid var(--brand-400);
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: var(--ring);
     visibility: visible;
     opacity: 1;
   }

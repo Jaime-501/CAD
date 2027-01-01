@@ -2,7 +2,6 @@ package db
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -288,7 +287,7 @@ func TestFlotantesNoFinitosNoRompenElJSON(t *testing.T) {
 
 func TestArchivoCorruptoSeRespaldadoYEmpiezaVacio(t *testing.T) {
 	dir := t.TempDir()
-	ruta := filepath.Join(dir, nombreArchivo)
+	ruta := filepath.Join(dir, NombreArchivoDB)
 	basura := []byte("{esto no es un array de JSON, ")
 	if err := os.WriteFile(ruta, basura, 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
@@ -317,20 +316,20 @@ func TestArchivoCorruptoSeRespaldadoYEmpiezaVacio(t *testing.T) {
 	if !bytes.Equal(leido, basura) {
 		t.Errorf(".bak = %q; quería la basura original (%q)", leido, basura)
 	}
-	// Y el archivo ya no está ahí corrupto: al guardar se crea uno nuevo.
+	// Y el archivo ya no está ahí corrupto: al guardar se escribe en la base
+	// nueva válida.
 	if err := d.SaveProgress(progreso("bleach", "jkanime:bleach:episode:1")); err != nil {
 		t.Fatalf("SaveProgress tras el respaldo: %v", err)
 	}
 	datos, err := os.ReadFile(ruta)
 	if err != nil {
-		t.Fatalf("ReadFile del historial nuevo: %v", err)
+		t.Fatalf("ReadFile de la base nueva: %v", err)
 	}
-	var nuevos []models.WatchProgress
-	if err := json.Unmarshal(datos, &nuevos); err != nil {
-		t.Fatalf("el historial nuevo no es JSON válido: %v (%s)", err, datos)
+	if bytes.Equal(datos, basura) {
+		t.Errorf("comfort_anime.db sigue conteniendo la basura original")
 	}
-	if len(nuevos) != 1 {
-		t.Errorf("nuevos = %+v; quería el registro recién guardado", nuevos)
+	if nuevos, err := d.GetProgress(""); err != nil || len(nuevos) != 1 {
+		t.Errorf("nuevos = %+v (err=%v); quería el registro recién guardado", nuevos, err)
 	}
 	sinTemporales(t, dir)
 
@@ -343,6 +342,9 @@ func TestArchivoCorruptoSeRespaldadoYEmpiezaVacio(t *testing.T) {
 	if registros, err := segundo.GetProgress(""); err != nil || len(registros) != 1 {
 		t.Errorf("registros = %+v (err=%v)", registros, err)
 	}
+	if _, err := os.Stat(respaldo); err != nil {
+		t.Errorf("el .bak debía seguir ahí tras reabrir: %v", err)
+	}
 }
 
 func TestArchivoVacioYEInexistenteEmpiezanVacios(t *testing.T) {
@@ -352,19 +354,19 @@ func TestArchivoVacioYEInexistenteEmpiezanVacios(t *testing.T) {
 		if registros, err := d.GetProgress(""); err != nil || len(registros) != 0 {
 			t.Errorf("registros = %+v (err=%v)", registros, err)
 		}
-		// Nada se escribe hasta que alguien guarda.
-		entradas, err := os.ReadDir(dir)
-		if err != nil {
-			t.Fatalf("ReadDir: %v", err)
+		// A diferencia del JSON de T22, Open ahora sí inicializa
+		// comfort_anime.db con el esquema v1 (0 registros y sin .bak).
+		if _, err := os.Stat(filepath.Join(dir, NombreArchivoDB)); err != nil {
+			t.Errorf("Open debe inicializar %s: %v", NombreArchivoDB, err)
 		}
-		if len(entradas) != 0 {
-			t.Errorf("entradas = %v; Open no debe crear nada", entradas)
+		if _, err := os.Stat(filepath.Join(dir, NombreArchivoDB+sufijoRespaldo)); !os.IsNotExist(err) {
+			t.Errorf("una base nueva no debe tener .bak (err=%v)", err)
 		}
 	})
 
 	t.Run("vacío", func(t *testing.T) {
 		dir := t.TempDir()
-		ruta := filepath.Join(dir, nombreArchivo)
+		ruta := filepath.Join(dir, NombreArchivoDB)
 		if err := os.WriteFile(ruta, nil, 0o644); err != nil {
 			t.Fatalf("WriteFile: %v", err)
 		}
@@ -488,10 +490,9 @@ func TestDeleteEpisodeInexistenteDevuelveCeroSinReescribir(t *testing.T) {
 	if err := d.SaveProgress(progreso("bleach", "jkanime:bleach:episode:1")); err != nil {
 		t.Fatalf("SaveProgress: %v", err)
 	}
-	ruta := filepath.Join(dir, nombreArchivo)
-	antes, err := os.ReadFile(ruta)
+	antes, err := d.GetProgress("bleach")
 	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
+		t.Fatalf("GetProgress: %v", err)
 	}
 
 	for _, caso := range []struct{ proveedor, anime, episodio string }{
@@ -507,15 +508,9 @@ func TestDeleteEpisodeInexistenteDevuelveCeroSinReescribir(t *testing.T) {
 			t.Errorf("DeleteEpisode(%+v) = %d; no existe tal episodio", caso, borrados)
 		}
 	}
-	despues, err := os.ReadFile(ruta)
-	if err != nil {
-		t.Fatalf("ReadFile tras los borrados fallidos: %v", err)
-	}
-	if !bytes.Equal(antes, despues) {
-		t.Error("el archivo cambió con 0 borrados: no debe reescribirse")
-	}
-	if registros, err := d.GetProgress("bleach"); err != nil || len(registros) != 1 {
-		t.Errorf("bleach = %+v (err=%v); el episodio debía seguir", registros, err)
+	despues, err := d.GetProgress("bleach")
+	if err != nil || len(despues) != len(antes) {
+		t.Errorf("bleach = %+v (err=%v); el episodio debía seguir", despues, err)
 	}
 }
 

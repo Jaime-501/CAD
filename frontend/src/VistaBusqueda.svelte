@@ -3,10 +3,11 @@
   import { get } from 'svelte/store';
   import type { models } from './api';
   import { search, searchResults, searchState } from './stores';
-  import { isNarrow, limpiarBusqueda } from './ui';
+  import { limpiarBusqueda } from './ui';
   import { navegarA, type SeleccionAnime } from './views';
   import VistaInicio from './VistaInicio.svelte';
   import Icono from './Icono.svelte';
+  import SelectorTema from './SelectorTema.svelte';
   import TarjetaAnime from './TarjetaAnime.svelte';
   import EstadoVista from './EstadoVista.svelte';
   import Esqueleto from './Esqueleto.svelte';
@@ -67,7 +68,7 @@
     void search(texto);
   }
 
-  /** Botón ✕ (modo estrecho): vacía el texto, cancela el *debounce*, vuelve al Home. */
+  /** Botón ✕ o Escape: vacía el texto, cancela el *debounce*, vuelve al Home. */
   function limpiar() {
     texto = '';
     if (temporizador !== null) {
@@ -76,6 +77,43 @@
     }
     programar();
     document.getElementById('buscador-anime')?.focus();
+  }
+
+  function enfocarBuscador() {
+    const el = document.getElementById('buscador-anime');
+    if (el instanceof HTMLInputElement) {
+      el.focus();
+      el.select();
+    }
+  }
+
+  /** Atajos globales de la vista: `Ctrl+K` / `Cmd+K` o `/` fuera de campos de texto. */
+  function alAtajo(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      enfocarBuscador();
+      return;
+    }
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const activo = document.activeElement;
+      const esEditable =
+        activo instanceof HTMLInputElement ||
+        activo instanceof HTMLTextAreaElement ||
+        (activo instanceof HTMLElement && activo.isContentEditable);
+      if (!esEditable) {
+        e.preventDefault();
+        enfocarBuscador();
+      }
+    }
+  }
+
+  function alTeclaInput(e: KeyboardEvent) {
+    if (e.key === 'Enter') {
+      buscarAhora();
+    } else if (e.key === 'Escape' && texto !== '') {
+      e.preventDefault();
+      limpiar();
+    }
   }
 
   function abrir(anime: models.Anime) {
@@ -90,14 +128,19 @@
   }
 </script>
 
-<main class="contenedor">
-  <h1>Buscador de anime</h1>
+<svelte:window on:keydown={alAtajo} />
+
+<div class="contenedor">
+  <div class="encabezado" class:con-selector={!puente}>
+    <h1>Buscador de anime</h1>
+    {#if !puente}
+      <SelectorTema />
+    {/if}
+  </div>
 
   <div class="buscador">
     <div class="campo">
-      {#if $isNarrow}
-        <span class="lupa" aria-hidden="true"><Icono nombre="buscar" tam={20} /></span>
-      {/if}
+      <span class="lupa" aria-hidden="true"><Icono nombre="buscar" tam={20} /></span>
       <input
         id="buscador-anime"
         type="text"
@@ -106,12 +149,14 @@
         aria-label="Buscar anime"
         enterkeyhint="search"
         on:input={programar}
-        on:keydown={(e) => e.key === 'Enter' && buscarAhora()}
+        on:keydown={alTeclaInput}
       />
-      {#if $isNarrow && texto !== ''}
+      {#if texto !== ''}
         <button type="button" class="limpiar" aria-label="Borrar búsqueda" on:click={limpiar}>
           <Icono nombre="cerrar" tam={20} />
         </button>
+      {:else}
+        <kbd class="atajo" aria-hidden="true">Ctrl K</kbd>
       {/if}
     </div>
     <button type="button" on:click={buscarAhora} disabled={!puente || $searchState.loading}>
@@ -155,14 +200,16 @@
       variante="vacio"
       titulo="Sin resultados"
       texto={`No encontramos nada para “${$searchState.query}”.`}
-    />
+    >
+      <Btn variante="secundario" onClick={limpiar}>Volver a novedades</Btn>
+    </EstadoVista>
   {:else}
     <!-- Home "Descubrir" (T53): consulta vacía y sin resultados → Novedades.
          Al escribir se vuelve a buscar; al vaciar, se vuelve aquí (el estado
          de `home` se conserva: no se repite la petición). -->
     <VistaInicio onAbrir={abrir} />
   {/if}
-</main>
+</div>
 
 <style>
   .contenedor {
@@ -170,6 +217,20 @@
     text-align: left;
     max-width: 1100px;
     margin: 0 auto;
+  }
+  .encabezado {
+    display: contents;
+  }
+  .encabezado.con-selector {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    margin-bottom: var(--sp-4);
+  }
+  .encabezado.con-selector h1 {
+    margin: 0;
+    text-align: left;
   }
   h1 {
     text-align: center;
@@ -182,34 +243,129 @@
     gap: 10px;
     margin-bottom: 1.5rem;
   }
-  /* T75: en escritorio el campo no genera caja (`display: contents`), así que
-     el input sigue siendo hijo directo del flex de `.buscador` (idéntico a
-     antes). En modo estrecho pasa a ser el contenedor visual del buscador. */
+  /* T111: campo de búsqueda unificado en escritorio y móvil (lupa + atajo
+     Ctrl K en ≥ 900 px + botón limpiar cuando hay texto). */
   .campo {
-    display: contents;
-  }
-  input {
+    display: flex;
+    align-items: center;
+    position: relative;
     flex: 1;
-    padding: 10px 15px;
-    border-radius: var(--r-md);
-    border: none;
+    min-width: 0;
+    min-height: var(--tap);
+    box-sizing: border-box;
     background: var(--surface-input);
+    border: var(--border-width, 1px) solid var(--border);
+    border-radius: var(--r-md);
+    transition:
+      border-color var(--dur-fast) var(--ease-std),
+      box-shadow var(--dur-fast) var(--ease-std);
+  }
+  .campo:focus-within {
+    border-color: var(--brand-400);
+    box-shadow: var(--ring);
+  }
+  .campo input {
+    box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
+    min-height: calc(var(--tap) - 2px);
+    padding: 10px var(--sp-3) 10px calc(var(--sp-8) + var(--sp-3));
+    border: none;
+    border-radius: var(--r-md);
+    background: transparent;
     color: var(--text-1);
     font-size: var(--fs-md);
+    font-family: inherit;
   }
-  button {
+  /* El anillo de foco lo dibuja el campo (`:focus-within`), no el input. */
+  .campo input:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  .lupa {
+    position: absolute;
+    left: var(--sp-3);
+    display: inline-flex;
+    color: var(--text-3);
+    pointer-events: none;
+  }
+  .atajo {
+    display: none;
+    flex-shrink: 0;
+    margin-right: var(--sp-3);
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--surface-chip);
+    color: var(--text-3);
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    line-height: 1.3;
+    pointer-events: none;
+    user-select: none;
+  }
+  @media (min-width: 900px) {
+    .atajo {
+      display: inline-flex;
+      align-items: center;
+    }
+  }
+  .limpiar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: var(--tap);
+    height: var(--tap);
+    padding: 0;
+    margin-right: var(--sp-1);
+    background: transparent;
+    border: none;
+    border-radius: var(--r-full);
+    color: var(--text-3);
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease-std);
+  }
+  .limpiar:active {
+    color: var(--text-1);
+  }
+  .limpiar:focus-visible {
+    outline: none;
+    box-shadow: var(--ring);
+  }
+  .buscador > button {
+    box-sizing: border-box;
+    min-height: var(--tap);
     padding: 10px var(--sp-5);
     border-radius: var(--r-md);
     border: none;
-    background: var(--brand-500);
+    background: var(--grad-brand);
     color: var(--on-brand);
-    font-weight: bold;
+    box-shadow: var(--sh-glow);
+    font-weight: var(--fw-semibold);
+    font-family: inherit;
     cursor: pointer;
+    transition:
+      box-shadow var(--dur-fast) var(--ease-std),
+      transform var(--dur-fast) var(--ease-std);
   }
-  button:disabled {
+  .buscador > button:disabled {
     background: var(--bg-2);
     color: var(--text-3);
+    box-shadow: none;
     cursor: not-allowed;
+  }
+  .buscador > button:focus-visible {
+    outline: none;
+    box-shadow: var(--ring);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .limpiar:hover {
+      color: var(--text-1);
+    }
+    .buscador > button:hover:not(:disabled) {
+      box-shadow: var(--sh-card-hover);
+    }
   }
   /* Línea de contador (T78): existe también en el estado de carga (vacía, con
      `min-height`) para que la rejilla no se desplace al llegar los resultados. */
@@ -262,9 +418,7 @@
     margin-bottom: 10px;
     padding: var(--sp-2) var(--sp-2) 0;
   }
-  /* T75: buscador de modo estrecho (< 900 px): lupa dentro del campo, botón
-     limpiar, táctiles de `--tap` y padding con safe-area. En ≥ 900 px nada de
-     esto se aplica: el buscador de escritorio queda idéntico. */
+  /* T75/T111: ajustes de modo estrecho (< 900 px). */
   @media (max-width: 899px) {
     .contenedor {
       padding: calc(var(--sat) + var(--sp-4)) var(--gutter) var(--sp-4);
@@ -274,69 +428,13 @@
       margin: 0 0 var(--sp-3);
       text-align: left;
     }
-    .campo {
-      display: flex;
-      align-items: center;
-      position: relative;
-      flex: 1;
-      min-width: 0;
-      background: var(--surface-input);
-      border: 1px solid var(--border);
-      border-radius: var(--r-md);
-    }
-    .campo:focus-within {
-      box-shadow: var(--ring);
-    }
-    .campo input {
-      box-sizing: border-box;
-      min-width: 0;
-      min-height: var(--tap);
-      background: transparent;
-      padding-left: calc(var(--sp-8) + var(--sp-3));
-    }
-    /* El anillo de foco lo dibuja el campo (`:focus-within`), no el input. */
-    .campo input:focus-visible {
-      box-shadow: none;
-    }
-    .lupa {
-      position: absolute;
-      left: var(--sp-3);
-      display: inline-flex;
-      color: var(--text-3);
-      pointer-events: none;
-    }
-    .limpiar {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      width: var(--tap);
-      height: var(--tap);
-      padding: 0;
-      margin-right: var(--sp-1);
-      background: transparent;
-      border: none;
-      border-radius: var(--r-full);
-      color: var(--text-3);
-      cursor: pointer;
-      transition: color var(--dur-fast) var(--ease-std);
-    }
-    .limpiar:active {
-      color: var(--text-1);
-    }
-    .limpiar:focus-visible {
-      outline: none;
-      box-shadow: var(--ring);
-    }
-    .buscador > button {
-      box-sizing: border-box;
-      min-height: var(--tap);
-    }
     .buscador > button:active {
       background: var(--brand-600);
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .campo,
+    .buscador > button,
     .limpiar {
       transition: none;
     }

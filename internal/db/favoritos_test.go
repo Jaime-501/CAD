@@ -2,7 +2,6 @@ package db
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -20,14 +19,15 @@ import (
 // Ayudas.
 // ---------------------------------------------------------------------------
 
-// abrirFavoritos monta un almacén de favoritos en dir (no tiene Close: no
-// hay nada que cerrar).
+// abrirFavoritos monta un almacén de favoritos en dir y lo cierra al
+// terminar el test (para que Windows pueda limpiar t.TempDir sin locks WAL).
 func abrirFavoritos(t *testing.T, dir string) *Favorites {
 	t.Helper()
 	f, err := OpenFavorites(dir)
 	if err != nil {
 		t.Fatalf("OpenFavorites(%q): %v", dir, err)
 	}
+	t.Cleanup(func() { _ = f.Close() })
 	return f
 }
 
@@ -67,14 +67,19 @@ func TestFavoritosInicialVacio(t *testing.T) {
 		t.Error("Has sobre almacén vacío debe ser false")
 	}
 
-	// Nada se escribe hasta que alguien añade (mismo criterio que Open del
-	// historial: no se crea un archivo vacío por deporte).
+	// SQLite inicializa comfort_anime.db con el esquema v1 al abrir, pero no
+	// debe haber respaldo .bak ni registros de favoritos.
 	entradas, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatalf("ReadDir: %v", err)
 	}
-	if len(entradas) != 0 {
-		t.Errorf("entradas = %v; OpenFavorites no debe crear nada", entradas)
+	if _, err := os.Stat(filepath.Join(dir, NombreArchivoDB)); err != nil {
+		t.Errorf("OpenFavorites debe inicializar %s: %v", NombreArchivoDB, err)
+	}
+	for _, e := range entradas {
+		if e.Name() == NombreArchivoDB+sufijoRespaldo {
+			t.Errorf("una base nueva no debe tener .bak: %s", e.Name())
+		}
 	}
 }
 
@@ -116,19 +121,9 @@ func TestAddNuevoDevuelveTrueYPersiste(t *testing.T) {
 		t.Errorf("favorito = %+v; se perdió algún campo", lista[0])
 	}
 
-	// Persiste: el archivo existe, es JSON válido, indentado y con el
-	// favorito dentro.
-	datos, err := os.ReadFile(filepath.Join(dir, nombreFavoritos))
-	if err != nil {
-		t.Fatalf("ReadFile(favoritos.json): %v", err)
-	}
-	if !bytes.Contains(datos, []byte("\n    \"provider\"")) {
-		t.Errorf("el JSON debe ir indentado: %s", datos)
-	}
-	var enDisco []models.Favorite
-	if err := json.Unmarshal(datos, &enDisco); err != nil {
-		t.Fatalf("favoritos.json no es JSON válido: %v (%s)", err, datos)
-	}
+	// Persiste en SQLite: al reabrir la base del directorio sigue ahí.
+	reabierta := abrirFavoritos(t, dir)
+	enDisco := reabierta.List()
 	if len(enDisco) != 1 || enDisco[0].Key() != "jkanime:bleach" || enDisco[0].AddedAt != fija.Unix() {
 		t.Errorf("en disco = %+v; quería el favorito recién guardado", enDisco)
 	}
@@ -234,9 +229,13 @@ func TestAddRechazaProveedorOIDVacio(t *testing.T) {
 	if lista := f.List(); len(lista) != 0 {
 		t.Errorf("List = %+v; no debe guardarse nada inválido", lista)
 	}
-	// Y no se crea ningún archivo.
-	if _, err := os.Stat(filepath.Join(dir, nombreFavoritos)); !os.IsNotExist(err) {
-		t.Errorf("favoritos.json no debe existir tras un Add inválido (err=%v)", err)
+	// No se escribe ningún favorito ni respaldo.
+	if _, err := os.Stat(filepath.Join(dir, NombreArchivoDB+sufijoRespaldo)); !os.IsNotExist(err) {
+		t.Errorf("no debe existir .bak tras un Add inválido (err=%v)", err)
+	}
+	var n int
+	if err := f.sqlDB.QueryRow(`SELECT COUNT(*) FROM favorites`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("favorites tiene %d filas (err=%v); no debe guardarse nada inválido", n, err)
 	}
 }
 
@@ -269,8 +268,8 @@ func TestRemoveExistenteYInexistente(t *testing.T) {
 		t.Errorf("List = %+v; solo debe quedar naruto", lista)
 	}
 
-	// No existen ⇒ false SIN reescribir el archivo.
-	antes, err := os.ReadFile(filepath.Join(dir, nombreFavoritos))
+	// No existen ⇒ false SIN reescribir la base.
+	antes, err := os.ReadFile(filepath.Join(dir, NombreArchivoDB))
 	if err != nil {
 		t.Fatalf("ReadFile: %v", err)
 	}
@@ -285,7 +284,7 @@ func TestRemoveExistenteYInexistente(t *testing.T) {
 			t.Errorf("Remove(%s/%s) = true; no existe tal favorito", caso.proveedor, caso.anime)
 		}
 	}
-	despues, err := os.ReadFile(filepath.Join(dir, nombreFavoritos))
+	despues, err := os.ReadFile(filepath.Join(dir, NombreArchivoDB))
 	if err != nil {
 		t.Fatalf("ReadFile tras los Remove fallidos: %v", err)
 	}
@@ -408,7 +407,7 @@ func TestFavoritosPersistenTrasReabrir(t *testing.T) {
 
 func TestFavoritosArchivoCorruptoSeRenombraABakYEmpiezaVacio(t *testing.T) {
 	dir := t.TempDir()
-	ruta := filepath.Join(dir, nombreFavoritos)
+	ruta := filepath.Join(dir, NombreArchivoDB)
 	basura := []byte("{esto no es un array de favoritos, ")
 	if err := os.WriteFile(ruta, basura, 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
@@ -418,6 +417,7 @@ func TestFavoritosArchivoCorruptoSeRenombraABakYEmpiezaVacio(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unos favoritos corruptos NO deben impedir abrir: %v", err)
 	}
+	t.Cleanup(func() { _ = f.Close() })
 	if lista := f.List(); lista == nil || len(lista) != 0 {
 		t.Errorf("List = %#v; un corrupto empieza vacío (no nil)", lista)
 	}
@@ -432,20 +432,19 @@ func TestFavoritosArchivoCorruptoSeRenombraABakYEmpiezaVacio(t *testing.T) {
 		t.Errorf(".bak = %q; quería la basura original (%q)", leido, basura)
 	}
 
-	// Y al añadir se crea uno nuevo válido.
+	// Y al añadir se usa la base nueva válida.
 	if nuevo, err := f.Add(models.Favorite{Provider: "jkanime", AnimeID: "bleach", AddedAt: 1}); err != nil || !nuevo {
 		t.Fatalf("Add tras el respaldo = %v, %v", nuevo, err)
 	}
 	datos, err := os.ReadFile(ruta)
 	if err != nil {
-		t.Fatalf("ReadFile del favoritos nuevo: %v", err)
+		t.Fatalf("ReadFile de la base nueva: %v", err)
 	}
-	var nuevos []models.Favorite
-	if err := json.Unmarshal(datos, &nuevos); err != nil {
-		t.Fatalf("el favoritos nuevo no es JSON válido: %v (%s)", err, datos)
+	if bytes.Equal(datos, basura) {
+		t.Errorf("comfort_anime.db sigue conteniendo la basura original")
 	}
-	if len(nuevos) != 1 || nuevos[0].Key() != "jkanime:bleach" {
-		t.Errorf("nuevos = %+v; quería el favorito recién guardado", nuevos)
+	if nuevos := f.List(); len(nuevos) != 1 || nuevos[0].Key() != "jkanime:bleach" {
+		t.Errorf("favoritos = %+v; quería el favorito recién guardado", nuevos)
 	}
 	sinTemporales(t, dir)
 
@@ -454,6 +453,7 @@ func TestFavoritosArchivoCorruptoSeRenombraABakYEmpiezaVacio(t *testing.T) {
 	if err != nil {
 		t.Fatalf("2ª OpenFavorites: %v", err)
 	}
+	t.Cleanup(func() { _ = segunda.Close() })
 	if lista := segunda.List(); len(lista) != 1 {
 		t.Errorf("List = %+v; quería el favorito guardado tras la reparación", lista)
 	}
@@ -480,18 +480,15 @@ func TestFavoritosEscrituraAtomicaNoDejaTemporales(t *testing.T) {
 	}
 	sinTemporales(t, dir)
 
-	// Y el archivo final está íntegro: 2 favoritos (de los 5, se borraron
-	// los tres pares), en el orden de AddedAt.
-	datos, err := os.ReadFile(filepath.Join(dir, nombreFavoritos))
-	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
+	// Y el almacén final está íntegro: 2 favoritos vivos (de los 5, se
+	// borraron los tres pares), en el orden de List (AddedAt descendente).
+	reabierta := abrirFavoritos(t, dir)
+	enDisco := reabierta.List()
+	if len(enDisco) != 2 || enDisco[0].AnimeID != "anime-3" || enDisco[1].AnimeID != "anime-1" {
+		t.Errorf("en disco = %+v; quería los 2 favoritos vivos (anime-3 y anime-1)", enDisco)
 	}
-	var enDisco []models.Favorite
-	if err := json.Unmarshal(datos, &enDisco); err != nil {
-		t.Fatalf("favoritos.json no parsea: %v (%s)", err, datos)
-	}
-	if len(enDisco) != 2 || enDisco[0].AnimeID != "anime-1" || enDisco[1].AnimeID != "anime-3" {
-		t.Errorf("en disco = %+v; quería los 2 favoritos vivos (anime-1 y anime-3)", enDisco)
+	if enDisco[0].AddedAt != 103 || enDisco[1].AddedAt != 101 {
+		t.Errorf("AddedAt = %d/%d; debía persistir (103/101)", enDisco[0].AddedAt, enDisco[1].AddedAt)
 	}
 }
 
@@ -660,22 +657,16 @@ func TestFavoritosYHistorialConviveEnMismoDirectorio(t *testing.T) {
 	}
 	comprueba("en memoria")
 
-	// Cada archivo lleva su propio JSON.
-	histDatos, err := os.ReadFile(filepath.Join(dir, nombreArchivo))
-	if err != nil {
-		t.Fatalf("ReadFile(historial.json): %v", err)
+	// Cada almacén vive en su propia tabla dentro de comfort_anime.db.
+	if _, err := os.Stat(filepath.Join(dir, NombreArchivoDB)); err != nil {
+		t.Fatalf("no existe %s: %v", NombreArchivoDB, err)
 	}
-	var histJSON []models.WatchProgress
-	if err := json.Unmarshal(histDatos, &histJSON); err != nil || len(histJSON) != 1 {
-		t.Fatalf("historial.json = %s (err=%v); debía tener su único registro", histDatos, err)
+	var nHist, nFav int
+	if err := historial.sqlDB.QueryRow(`SELECT COUNT(*) FROM watch_progress`).Scan(&nHist); err != nil || nHist != 1 {
+		t.Fatalf("watch_progress = %d filas (err=%v); debía tener su único registro", nHist, err)
 	}
-	favDatos, err := os.ReadFile(filepath.Join(dir, nombreFavoritos))
-	if err != nil {
-		t.Fatalf("ReadFile(favoritos.json): %v", err)
-	}
-	var favJSON []models.Favorite
-	if err := json.Unmarshal(favDatos, &favJSON); err != nil || len(favJSON) != 1 {
-		t.Fatalf("favoritos.json = %s (err=%v); debía tener su único favorito", favDatos, err)
+	if err := historial.sqlDB.QueryRow(`SELECT COUNT(*) FROM favorites`).Scan(&nFav); err != nil || nFav != 1 {
+		t.Fatalf("favorites = %d filas (err=%v); debía tener su único favorito", nFav, err)
 	}
 
 	// Quitar el favorito no deja el historial sin su registro.

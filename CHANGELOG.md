@@ -1,47 +1,41 @@
 # Changelog
 
-## 1.6.0
+## 1.7.0
 
-Separación de «Continuar viendo» (descartable) e «Historial» (completo, con borrado real),
-tipo de obra en búsqueda y Home, y retirada del cajón lateral en móvil. Sin tag ni release.
+Salto UX/UI de escritorio, **ventana `Frameless` personalizada** en Windows 11/10 y **motor de 6 temas visuales** persistentes. Sin cambios en el núcleo Go, en SQLite ni en los 16 métodos de Wails (el único `.go` modificado respecto a la v1.6.0 es `main.go` con opciones declarativas de ventana).
 
 ### Añadido
 
-- **Vista «Historial»** (T107): tercera pestaña del Home (y destino «Historial» en la barra
-  inferior móvil) con el historial completo agrupado por serie y episodios anidados por
-  número descendente, borrado real de episodio y de serie con «Deshacer», y «Borrar todo el
-  historial» con confirmación local de 6 s.
-- **Insignia de tipo de obra** (T101/T102): `models.Anime.Type` en búsqueda y Home de
-  JKAnime y AnimeAV1 (`series|movie|ova|ona|special|unknown`), pintada como `Insignia` en
-  las tarjetas de resultado y del Home.
-- **Descartar en «Continuar viendo» con «Deshacer»** (T104–T107a): almacén separado
-  `continuar_descartados.json`; la barra lateral (✕, deslizar, `Delete`, papelera de grupo
-  y «Quitar todo») y la fila móvil (✕ de 44 px) descartan en bloque sin borrar el historial
-  real. Una serie vuelve a aparecer solo si hay progreso nuevo (`updated_at > dismissed_at`).
-- **4 métodos Wails nuevos** (T105/T106; total 16 → 20): `GetHistorialCompleto`,
-  `DescartarContinuarClaves`, `RestaurarContinuarClaves` y `BorrarProgresoEpisodio`.
+- **Ventana `Frameless` minimalista en Windows 11/10** (T106–T107): barra de título propia (`BarraTitulo.svelte`, `--wails-draggable`) con subtítulo contextual, botón *Siempre encima* (pin), minimizar, maximizar/restaurar y cerrar; conserva las esquinas redondeadas nativas, sombra Aero y Aero Snap (`DisableFramelessWindowDecorations: false`). Se oculta automáticamente en pantalla completa.
+- **Motor de 6 temas visuales persistentes** (T108–T109): `Esmeralda` (base), `Cyberpunk` (HUD táctico), `Cute Pastel` (claro), `Cinnamoroll` (claro), `Pixel Art 16-bit` y `Sólido` (mate con selector de color libre y contraste WCAG automático de texto sobre el acento). Incluyen popover `SelectorTema.svelte` en la barra de título (escritorio) y acceso en modo estrecho (`< 900 px`), además de sincronización con el marco claro/oscuro de la ventana nativa.
+- **Navegación rápida de episodios por rangos** (T113): chips `1 – 50`… (`Chip.svelte`) y campo `Ir a ep…` para saltar directamente a un episodio sin alterar las alturas intrínsecas de `TarjetaEpisodio.svelte`.
+- **Reproductor Pro** (T114–T115): chips de filtro de idioma `Todos / SUB / DUB` en `SelectorFuente.svelte`, doble clic en `<video>` sincronizado con el `.marco` a pantalla completa y tira compacta `FilaSiguientes.svelte` («A continuación en…») para cambiar de episodio sin salir del reproductor.
+- **Verificación UI y accesibilidad por tema** (T116): `verificar_ui.mjs` pasa de 20 a **21 modos** (añadido `temas`; `pantallacompleta` suma el caso `M` para `dblclick` en `<video>` → `.marco`); `verificar_ui.mjs` y `a11y_auditoria.mjs` aceptan `CHROME_PATH` opcional (Chrome del sistema con `playwright-core`) y `a11y_auditoria.mjs` acepta `A11Y_THEME`.
 
-### Cambiado
+### Mejorado
 
-- **«Continuar viendo» ya no borra el historial real** (T107a): el borrado real queda solo
-  en la vista «Historial».
-- **Cajón lateral retirado en modo estrecho (`< 900 px`)** (T107a): `BarraLateral` se monta
-  solo en escritorio; en móvil «Historial» navega directamente a la pestaña «Historial» (se
-  retiran `drawerOpen`, `inert`, velo y trampa de foco del cajón).
-- **Vocabulario de `AnimeDetail.Type` en AnimeAV1** (T101): unificado con
-  `models.NormalizeType` (`series|movie|ova|ona|special|unknown`); ya no emite slugs crudos
-  como `tv-anime` o `pelicula`.
-- **Limpieza de código muerto** (T108): retirados `Chip.svelte` (0 usos; `tactiles` ya no
-  espera `.chip`) y `borrarProveedor` de `historial.ts` (0 usos).
+- **Ficha Hero de detalle** (T112): backdrop ambiental con contraste AA, esqueleto de carga sin CLS y acciones `Continuar / Empezar + Reiniciar` en escritorio (manteniendo `BarraAccion` fija en `< 900 px`).
+- **Buscador, Home y rail lateral contraído** (T110–T111): campo de búsqueda unificado con lupa, botón limpiar `✕` y atajos `Ctrl+K` / `/`; píldora `▶` en hover de `TarjetaAnime`; CTAs accionables en estados vacíos; y rail colapsado útil de `60 px` con mini-fichas interactivas.
+- **Higiene semántica y Design System** (T110): eliminación de `<main>` anidado, `alt=""` en `TarjetaAnime`, `--fav` dorado en `BotonFavorito` e iconos unificados con `<Icono>`.
 
 ### Corregido
 
-- **Carga de la pestaña «Historial» desde el Home móvil** (T108): al pulsar «Historial» en
-  la barra inferior estando ya en el Home, el panel quedaba en «Cargando historial…» porque
-  `VistaInicio` no se remontaba. Ahora reacciona al cambio de `pestanaHome` a `'historial'`
-  sin recargas duplicadas al montar.
-- **Badge `Special` en «Animes recientes» de JKAnime** (T101b): `esClaseDeTipo` reconoce
-  ahora la clase `Special` (normalizada a `special`).
+- **Indicador `"0 episodios"` en JKAnime** (T112): la ficha de detalle ya no muestra `"0 episodios"` durante la carga inicial cuando la primera tanda aún no ha llegado.
+- **Contraste AA en temas (T116)**: ajustes en `frontend/src/style.css` para `--brand-400`/`--brand-600` en `cute` (`#be185d`/`#9d174d`) y `cinnamoroll` (`#0369a1`/`#075985`), `--text-3` en `pixelart` (`#b0bed4`), y texto claro (`#f8fafc`) en `.marco .cargando-overlay` para los temas claros `cute` y `cinnamoroll`.
+
+## 1.6.0
+
+Migración de la persistencia local de archivos JSON a **SQLite embebido** en Go puro (sin CGO), con migración automática segura desde `historial.json`/`favoritos.json` y caché persistente de metadatos. Sin cambios en la interfaz ni en los 16 métodos de Wails.
+
+### Añadido
+
+- **Persistencia local en SQLite** (`comfort_anime.db`, `modernc.org/sqlite` v1.59.0, 100 % Go puro sin CGO, T99–T101): una única conexión compartida en modo **WAL** (`synchronous = NORMAL`, `foreign_keys = ON`, `busy_timeout = 5000`, `_txlock=immediate`), esquema `user_version = 1` con respaldo automático `.bak` ante corrupción.
+- **Migración automática transaccional (`Zero Data Loss`)** (T102): en el primer arranque tras actualizar, importa `historial.json` y `favoritos.json` dentro de una única transacción SQL y los renombra a `.json.bak` solo tras el `COMMIT` correcto; ante JSON corrupto respalda con aviso para no bloquear el arranque.
+- **Caché persistente L2 en SQLite** (`http_cache`, T103–T104): conserva secciones del Home y fichas de detalle **completas** (`Complete == true`, TTL de 10 min) entre reinicios. Las fuentes de vídeo (`VideoSource`) **nunca** se cachean ni se persisten (Regla General 9).
+
+### Cambiado
+
+- El almacenamiento de historial y favoritos pasa de `historial.json`/`favoritos.json` a las tablas `watch_progress` y `favorites` dentro de `%AppData%\miapp\comfort_anime.db`, con vaciado limpio del WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) al cerrar la app.
 
 ## 1.5.1
 

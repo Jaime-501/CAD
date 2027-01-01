@@ -12,7 +12,7 @@
     ventanaPantallaCompleta,
   } from './api';
   import type { VideoSourceView } from './api';
-  import { ordenReproduccion, type FiltroIdioma } from './etiquetas';
+  import { etiquetaIdioma, ordenReproduccion, type FiltroIdioma } from './etiquetas';
   import { crearSincronizador, elementoEnPantallaCompleta } from './pantallacompleta';
   import { currentDetail, currentProvider, episodes, progressMap, startAt } from './stores';
   import { atras, navegarA, seleccion, type SeleccionAnime } from './views';
@@ -21,6 +21,7 @@
   import Btn from './Btn.svelte';
   import CabeceraVista from './CabeceraVista.svelte';
   import EstadoVista from './EstadoVista.svelte';
+  import FilaSiguientes from './FilaSiguientes.svelte';
   import Icono from './Icono.svelte';
   import SelectorFuente from './SelectorFuente.svelte';
 
@@ -120,6 +121,11 @@
     $currentDetail.id === $seleccion?.animeID
       ? $currentDetail
       : null;
+  // T115: lista ascendente del proveedor actual para la tira «A continuación».
+  $: episodiosOrdenados =
+    $currentProvider === $seleccion?.provider
+      ? [...$episodes].sort((a, b) => a.number - b.number || a.id.localeCompare(b.id))
+      : [];
 
   onMount(() => {
     // T93: asignación robusta de `.marco` (el bind:this puede no dispararse en
@@ -263,6 +269,21 @@
     });
   }
 
+  /** T115: salta a un episodio desde la tira «A continuación» sin remontar la vista. */
+  function irAEpisodioCola(ep: models.Episode): void {
+    const sel = get(seleccion);
+    if (!sel || ep.id === sel.episodeID) return;
+    guardarProgreso(true);
+    navegarA('reproductor', {
+      provider: sel.provider,
+      animeID: sel.animeID,
+      title: sel.title,
+      episodeID: ep.id,
+      episodeNumber: ep.number,
+      episodeTitle: ep.title,
+    });
+  }
+
   /** Atajo N (T55): igual que clic si el botón está listo/resaltado. */
   function alTecla(e: KeyboardEvent): void {
     if (e.key.toLowerCase() !== 'n') return;
@@ -344,6 +365,14 @@
         return;
       }
       fuentes = lista;
+      // T114: al cargar el nuevo episodio, resetea el filtro si el idioma filtrado ya no está disponible o no hay elección real SUB/DUB.
+      if (filtroIdioma !== null) {
+        const tieneSub = lista.some((f) => etiquetaIdioma(f) === 'SUB');
+        const tieneDub = lista.some((f) => etiquetaIdioma(f) === 'DUB');
+        if (!tieneSub || !tieneDub || !lista.some((f) => etiquetaIdioma(f) === filtroIdioma)) {
+          filtroIdioma = null;
+        }
+      }
       indice = 0;
       intentos = 1;
       cargando = false;
@@ -564,6 +593,12 @@
     void sincronizador.alCambiarDocumento(elementoEnPantallaCompleta(document) !== null);
   }
 
+  function alDobleClicVideo(e: MouseEvent): void {
+    e.preventDefault();
+    e.stopPropagation();
+    alternarPantallaCompleta();
+  }
+
   /**
    * T93: alterna la pantalla completa de `.marco` (vídeo/iframe + chip +
    * overlay) con el botón propio. Ninguna de las dos operaciones lanza.
@@ -697,7 +732,7 @@
   }
 </script>
 
-<main class="contenedor">
+<div class="contenedor">
   <CabeceraVista
     nivel={1}
     titulo={$seleccion?.title ?? 'Reproductor'}
@@ -738,6 +773,7 @@
       controls
       controlsList="nofullscreen"
       crossorigin="anonymous"
+      ondblclick={alDobleClicVideo}
     >
       {#each pistas as pista}
         <track kind="subtitles" src={pista.url} srclang={pista.lang} label={pista.lang} />
@@ -759,7 +795,10 @@
     {/if}
 
     {#if cargando}
-      <div class="cargando-overlay">{cargandoTexto}</div>
+      <div class="cargando-overlay" role="status" aria-live="polite">
+        <span class="cargando-spinner" aria-hidden="true"></span>
+        <span>{cargandoTexto}</span>
+      </div>
     {/if}
 
     <BotonSiguiente
@@ -787,9 +826,23 @@
   {/if}
 
   {#if fuenteActual}
-    <SelectorFuente {fuentes} filtro={filtroIdioma} actual={indice} elegir={elegirFuente} />
+    <SelectorFuente
+      {fuentes}
+      filtro={filtroIdioma}
+      actual={indice}
+      elegir={elegirFuente}
+      onCambiarFiltro={(f) => (filtroIdioma = f)}
+    />
   {/if}
-</main>
+
+  <FilaSiguientes
+    tituloAnime={$seleccion?.title ?? ''}
+    episodios={episodiosOrdenados}
+    actualId={$seleccion?.episodeID ?? ''}
+    progreso={$progressMap}
+    onElegir={irAEpisodioCola}
+  />
+</div>
 
 <style>
   .contenedor {
@@ -818,7 +871,7 @@
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 9;
-    background: var(--bg-0);
+    background: #05070e;
     border-radius: var(--r-lg);
     border: 1px solid var(--border-subtle);
     box-shadow: var(--sh-player);
@@ -830,7 +883,7 @@
     width: 100%;
     height: 100%;
     display: none;
-    background: var(--bg-0);
+    background: #05070e;
     object-fit: contain;
   }
   .video.visible {
@@ -865,13 +918,28 @@
     position: absolute;
     inset: 0;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: var(--sp-3);
     background: var(--scrim);
     color: var(--text-1);
     font-size: 15px;
     /* T84: por encima del chip "Siguiente" (z-index 3) durante la carga. */
     z-index: 4;
+  }
+  .cargando-spinner {
+    width: 22px;
+    height: 22px;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-top-color: var(--brand-400);
+    border-radius: 50%;
+    animation: girar 0.8s linear infinite;
+  }
+  @keyframes girar {
+    to {
+      transform: rotate(360deg);
+    }
   }
   /* T93: botón propio de pantalla completa sobre `.marco` (44×44, arriba a la derecha). */
   .pantalla-completa {
@@ -917,6 +985,9 @@
     .pantalla-completa {
       transition-duration: 0.01ms;
     }
+    .cargando-spinner {
+      animation: none;
+    }
   }
   /* T93: `.marco` a pantalla completa ocupa el monitor sin radio, borde ni sombra. */
   .marco:fullscreen {
@@ -926,7 +997,7 @@
     aspect-ratio: auto;
     width: 100%;
     height: 100%;
-    background: var(--bg-0);
+    background: #05070e;
   }
   @media (max-width: 899px) {
     /* T74: cabecera compacta; el padding superior lo da la cabecera.

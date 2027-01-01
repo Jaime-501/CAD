@@ -15,7 +15,7 @@
 - `### T37 — portabilidad del núcleo` → creado por **T37** (núcleo en `internal/app`, directorio de datos por parámetro).
 - `### T45 — app` → creado por **T45** (Home, favoritos, borrados de historial).
 - `### T46 — app` → creado por **T46** (`Nucleo.Retomar` y `Nucleo.SiguienteEpisodio`).
-- `### T105 — app` → creado por **T105** (filtro de «Continuar viendo», descartes por claves, historial completo y borrado de episodio; 4 métodos Wails nuevos).
+- `### T104 — app integración SQLite y caché L2` → creado por **T104** (conexión única `*db.DB`, caché L1+L2 para Home y Detalle completo, cierre WAL en `Cerrar`).
 
 ---
 
@@ -288,38 +288,15 @@ Los 2 métodos delegan tal cual en el núcleo, con retorno `(valor, error)` como
 
 ---
 
-### T105 — app
+### T104 — app integración SQLite y caché L2
 
-Filtro de «Continuar viendo» (C2/C3/C4) y operaciones de descarte, historial completo y borrado de un episodio. Archivos: `internal/app/nucleo.go` (struct, `Arrancar`, `HistorialReciente`, `BorrarHistorialTodo`), `internal/app/continuar.go` (nuevo) y `internal/models/v12.go` (`ContinuarClave`). `internal/db` **no se toca**.
+Integra en `internal/app/nucleo.go` la única conexión `*db.DB` de SQLite (eliminando la doble apertura con `db.OpenFavorites`) y la caché persistente L2 (`db.CacheStore`, `http_cache`) detrás de la caché L1 en memoria para **Home** y **Detalle completo**. **Sin cambios** en `main.go`, `app.go` (siguen las 16 firmas de Wails), `internal/models/**`, `internal/scraper/**`, `internal/stream/**`, `internal/cache/**` ni `frontend/**`.
 
-#### Núcleo (`internal/app`)
-
-- `Nucleo` gana el campo **`descartados *db.Descartados`**, abierto en `Arrancar` con `db.OpenDescartados(n.rutaHistorial)` —el MISMO directorio que historial y favoritos— con el mismo manejo de error que ellos: si falla, `slog.Warn("la app sigue sin descartes de Continuar")` y la app sigue. No se cierra en `Cerrar` (`db.Descartados` no tiene `Close`).
-- `var ErrDescartadosNoDisponible = errors.New("Los descartes de Continuar no están disponibles")` — sentinel análogo a `ErrFavoritosNoDisponible`; lo devuelven `DescartarContinuarClaves`/`RestaurarContinuarClaves` con una lista NO vacía cuando `descartados` es nil.
-- `func (n *Nucleo) descartadosAbierto() *db.Descartados` — lectura bajo `n.mu`, como `favoritosAbierto`.
-- `func (n *Nucleo) HistorialReciente() ([]models.WatchProgress, error)` — **semántica cambiada**: es `db.LastPerAnime()` filtrado por el almacén de descartes. Una serie se conserva si no está descartada o si `UpdatedAt > dismissed_at` (**estricto**; `== 0` nunca reaparece). El filtro vive aquí, nunca en `db.LastPerAnime` (C3), y `Retomar` sigue leyendo `LastPerAnime` (C4). Almacén de descartes nil ⇒ resultado idéntico al de antes de T105 (C9). Sin almacén de historial ⇒ `ErrHistorialNoDisponible`; cerrado ⇒ lista vacía sin error. **Nunca nil.**
-- `func (n *Nucleo) DescartarContinuarClaves(claves []models.ContinuarClave) (int, error)` — traduce a `db.ClaveAnime` y delega en `db.DescartarClaves(claves, 0)` (el sello lo pone el reloj del almacén). Devuelve las claves NUEVAS. **No valida el proveedor contra el registro** (una serie puede venir de un proveedor retirado); db ignora vacías y deduplica. Lista vacía ⇒ `(0, nil)` sin tocar el almacén (incluso si es nil).
-- `func (n *Nucleo) RestaurarContinuarClaves(claves []models.ContinuarClave) (int, error)` — delega en `db.RestaurarClaves`; devuelve cuántas entradas quitó (el «Deshacer»). Mismas reglas de vacías/duplicadas/lista vacía.
-- `func (n *Nucleo) HistorialCompleto() ([]models.WatchProgress, error)` — `db.GetProgress("")`: **todos** los episodios (incluidas series descartadas), orden de primera guardada y copias. Sin almacén ⇒ `ErrHistorialNoDisponible`; cerrado ⇒ `db.ErrCerrado`.
-- `func (n *Nucleo) BorrarProgresoEpisodio(provider, animeID, episodeID string) (int, error)` — valida los tres con `TrimSpace` y no vacíos ANTES de tocar db (error en español que nombra los campos) y delega en `db.DeleteEpisode`. Sin almacén ⇒ `ErrHistorialNoDisponible`; cerrado ⇒ `db.ErrCerrado`.
-- `func (n *Nucleo) BorrarHistorialTodo() (int, error)` — **semántica ampliada (C7 revisado)**: tras `h.Clear()`, si el almacén de descartes no es nil llama a `Vaciar()`. Si `Clear` falla, no vacía; si `Vaciar` falla, devuelve el nº borrado del historial junto al error. `BorrarHistorialAnime`/`BorrarHistorialProveedor` **no** tocan los descartes.
-
-#### Wails (`app.go`) — 4 métodos nuevos → total 20 de negocio
-
-Todos delegan 1:1 y devuelven `(valor, error)`:
-
-- `func (a *App) GetHistorialCompleto() ([]models.WatchProgress, error)`
-- `func (a *App) DescartarContinuarClaves(claves []models.ContinuarClave) (int, error)`
-- `func (a *App) RestaurarContinuarClaves(claves []models.ContinuarClave) (int, error)`
-- `func (a *App) BorrarProgresoEpisodio(provider string, animeID string, episodeID string) (int, error)`
-
-`grep -n "^func (a \*App)" app.go` → **23 líneas** = 20 de negocio + 3 de ciclo de vida (`startup`, `shutdown`, `contexto`). `GetRecentProgress` conserva nombre y firma y ahora devuelve el Continuar filtrado. `frontend/wailsjs/**` **no se regeneró** (prohibido en T105): los bindings llegan en T106.
-
-#### Modelo (`internal/models`)
-
-- `type ContinuarClave struct { Provider string \`json:"provider"\`; AnimeID string \`json:"anime_id"\` }` — sin `omitempty`, sin imports del proyecto. Es la clave que arma el frontend; el sello vive en `db.DescartadoRegistro`.
-
-#### Tests
-
-- **8** `--- PASS` de primer nivel (más 8 subtests) en `internal/app/continuar_test.go`: `TestHistorialRecienteFiltraDescartadas` (6 subtests: sin descartes, oculta, reaparece con `>` estricto, mismo segundo, `updated_at == 0`, re-descarte) · `TestHistorialRecienteBordesSinDescartados` (almacén nil + historial cerrado) · `TestRetomarYSiguienteEpisodioConSerieDescartada` (C4) · `TestDescartarContinuarClavesLoteMixtoYDuplicadas` · `TestRestaurarContinuarClavesDeshaceSoloLasIndicadas` · `TestHistorialCompletoIncluyeDescartadasYFallaCerrado` · `TestBorrarProgresoEpisodio` · `TestBorrarHistorialTodoPurgaDescartados`.
-- Verificación: `gofmt -l .` sin salida · `go vet ./...` y `go vet -tags integration ./...` limpios · `go build ./...` OK · `go test -race -count=1 ./...` en verde (**458 → 466** `--- PASS`; `internal/app`: **76 → 84**) · guardia `portabilidad_test.go` en verde · `git diff --name-only -- frontend internal/db internal/scraper` vacío.
+- **Campo nuevo (no exportado) en `Nucleo`:** `cacheSQL *db.CacheStore`.
+- **Conexión única en `Arrancar(emis Emisor)`:** abre `almacen, err := db.Open(n.rutaHistorial)` una sola vez (ya ejecuta `importarJSONLegado` y `PruneExpired` best-effort en T102/T103). Si falla, registra `slog.Warn("la app sigue sin base de datos local (historial, favoritos y caché L2 desactivados)", "err", err)` y sigue sin devolver error (`historial`, `favoritos` y `cacheSQL` quedan `nil`). Si tiene éxito, asigna bajo `n.mu`: `n.historial = almacen`, `n.favoritos = almacen.Favorites()` y `n.cacheSQL = almacen.Cache()`.
+- **Cierre en `Cerrar()`:** cierra la única conexión llamando una sola vez a `h.Close()` (que ejecuta `PRAGMA wal_checkpoint(TRUNCATE)` best-effort + `sqlDB.Close()`), sin llamar a `favoritos.Close()` ni a ningún cierre sobre `cacheSQL`, y conservando los punteros para que guardados tardíos vean `db.ErrCerrado` y las lecturas/escrituras L2 degraden silenciosamente a memoria/red.
+- **Helpers internos nuevos:** `cacheSQLAbierta() *db.CacheStore` (lee el puntero bajo `n.mu` y libera antes de llamar a SQLite), `persistirDetalleCompletoSiListo(proveedor, id, clave string)` (persiste en L2 solo si `ok && e.Complete && e.Detail.ID != ""`, ignorando `db.ErrCerrado`) y `borrarDetalleSQLite(proveedor, id string)` (borrado best-effort ignorando `db.ErrCerrado`).
+- **`Home(ctx, proveedor, noCache)`:** valida proveedor/`HomeProvider`; si `!noCache`, mira L1 (`homeDe`) y luego L2 (`cSQL.GetHome(proveedor)`, poblando L1 si hay hit); tras `hp.Home(ctx)` exitoso guarda en L1 y persiste best-effort en L2 con `ttlCacheDetalle` (10 min). Los errores jamás se cachean.
+- **`Detalle(ctx, proveedor, id)`:** L1 intacta; si hay miss en L1 consulta L2 (`cSQL.GetDetail(proveedor, id)`), y en hit hidrata L1 (`Set` + `Append` + `MarkComplete`), ejecuta `soltarStreamDistinto`, `emitirCompleto(ctx, id, "")` y devuelve `detalleDesdeCache`. En streaming (`lote(ctx, st, proveedor, id)` recibe ahora `proveedor`), persiste en L2 vía `persistirDetalleCompletoSiListo` tanto tras `MarkComplete` en `lote()` como al final de `Detalle()` (cubriendo la carrera `Done` antes/después del retorno de `StreamAnimeDetails`); si el stream falla (`err != nil`, `st.fallo` o `Done` con `Err`), llama best-effort a `borrarDetalleSQLite`.
+- **`Fuentes`:** sin cambios (0 caché L1 y 0 caché L2, Regla General 9).
+- **Tests nuevos** (`internal/app/nucleo_sqlite_test.go`, 6 top-level + 2 subtests): `TestNucleoMigraJSONExistenteAlArrancar`, `TestNucleoHomePersisteEnSQLiteEntreReinicios`, `TestNucleoDetalleCompletoPersisteEnSQLiteEntreReinicios`, `TestNucleoDetalleIncompletoOFallidoNoPersisteEnSQLite` (subtests `stream fallido con Done+Err` e `incompleto cancelado al cerrar`), `TestNucleoCerrarVaciaWALYBloquearGuardadosTardios` y `TestNucleoFuentesNuncaSePersistenEnSQLite`. Suite completa: **459 → 465 top-level / 747 → 755 con subtests**.

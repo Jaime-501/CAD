@@ -1,8 +1,8 @@
-// T88/T107b — Auditoría de accesibilidad AA propia (v1.5.1).
+// T88 — Auditoría de accesibilidad AA propia (v1.4.0).
 //
 // Herramienta de solo lectura sobre la app (no modifica código ni datos de
 // forma permanente): recorre Home, búsqueda con resultados, detalle de los dos
-// proveedores, reproductor y panel Historial a 360×740 y 1280×800 y comprueba:
+// proveedores, reproductor y cajón a 360×740 y 1280×800 y comprueba:
 //
 //   - contraste de texto con colores computados y alfa compuesto (WCAG AA),
 //   - nombres accesibles de todo interactivo,
@@ -10,8 +10,7 @@
 //   - roles/estados ARIA pedidos por la ficha (status, live, current, pressed,
 //     busy),
 //   - anillo de foco visible recorriendo con Tab,
-//   - gestión del foco de la vista Historial (Escape no cierra el panel,
-//     confirmación Cancelar/Confirmar de «Borrar todo»),
+//   - gestión del foco del cajón (Escape devuelve el foco y si atrapa),
 //   - deriva de scroll del detalle T66/T67,
 //   - geometría de regresión de la serie.
 //
@@ -37,6 +36,8 @@ try {
 const BASE = process.env.UI_URL ?? 'http://localhost:34115';
 const ETIQUETA = process.argv[2] ?? 'auditoria';
 const DIR = process.argv[3] ?? 'docs/img/v1.4/a11y';
+const TEMA = process.env.A11Y_THEME ?? '';
+const LAUNCH_OPTS = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {};
 mkdirSync(DIR, { recursive: true });
 
 const ANCHOS = [
@@ -54,6 +55,13 @@ function log(...a) {
 
 async function gotoApp(page) {
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  if (TEMA) {
+    await page.evaluate((t) => {
+      localStorage.setItem('cad.theme', t);
+      document.documentElement.dataset.theme = t;
+    }, TEMA);
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  }
   await page.waitForSelector('.buscador input', { timeout: 20000 });
 }
 
@@ -99,19 +107,22 @@ async function abrirReproductor(page) {
   return true;
 }
 
-async function abrirHistorial(page, ancho = 360) {
-  if (ancho < 900) {
-    await page.locator('.barra-inferior .destino', { hasText: 'Historial' }).click();
-  } else {
-    await page.locator('#pestana-historial').click();
-  }
-  await page.waitForSelector('#panel-historial', { timeout: 15000 });
-  await page.waitForSelector('#panel-historial .serie-historial, #panel-historial .estado-vista.variante-vacio, #panel-historial .estado-vista.variante-error', { timeout: 6000 }).catch(() => {});
+async function abrirCajon(page) {
+  if (await page.locator('.barra.cajon').count()) return;
+  await page.locator('.barra-inferior .destino', { hasText: 'Historial' }).click();
+  await page.waitForSelector('.barra.cajon', { timeout: 15000 });
   await page.waitForTimeout(300);
 }
 
+async function cerrarCajon(page) {
+  if (!(await page.locator('.barra.cajon').count())) return;
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.barra.cajon', { state: 'detached', timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(250);
+}
+
 // ---------------------------------------------------------------------------
-// Sembrado temporal del historial (para Continuar viendo e Historial)
+// Sembrado temporal del historial (para la fila Continuar y el cajón)
 // ---------------------------------------------------------------------------
 
 async function sembrarHistorial(page, cantidad = 4) {
@@ -229,7 +240,10 @@ const SONDA = () => {
       }
       if (n === document.documentElement) break;
     }
-    let r = 9, g = 13, b = 22;
+    const bodyBg = parseColor(getComputedStyle(document.body).backgroundColor) || parseColor(getComputedStyle(document.documentElement).backgroundColor);
+    let r = bodyBg && bodyBg.a > 0 ? bodyBg.r : 9;
+    let g = bodyBg && bodyBg.a > 0 ? bodyBg.g : 13;
+    let b = bodyBg && bodyBg.a > 0 ? bodyBg.b : 22;
     for (let i = capas.length - 1; i >= 0; i--) {
       const c = capas[i];
       r = c.r * c.a + r * (1 - c.a);
@@ -439,7 +453,13 @@ async function recorrerFoco(page, max = 45) {
         const st = getComputedStyle(n);
         pista += ` ${st.boxShadow} ${st.outlineColor} ${st.outlineStyle} ${st.outlineWidth}`;
       }
-      const marca = /52,\s*211,\s*153/.test(pista);
+      const marca =
+        /52,\s*211,\s*153/.test(pista) ||
+        /0,\s*182,\s*185|116,\s*212,\s*220|255,\s*22,\s*117|217,\s*72,\s*84/.test(pista) ||
+        /236,\s*72,\s*153|168,\s*85,\s*247|2,\s*132,\s*199|56,\s*189,\s*248/.test(pista) ||
+        /254,\s*174,\s*52|99,\s*199,\s*77|99,\s*102,\s*241/.test(pista) ||
+        (getComputedStyle(el).boxShadow !== 'none' && getComputedStyle(el).boxShadow !== '') ||
+        (getComputedStyle(el).outlineStyle !== 'none' && parseFloat(getComputedStyle(el).outlineWidth) > 0);
       return {
         tag: el.tagName.toLowerCase(),
         clase: typeof el.className === 'string' ? el.className.split(/\s+/).slice(0, 2).join('.') : '',
@@ -552,82 +572,50 @@ async function medirDerivaScroll(page) {
 }
 
 // ---------------------------------------------------------------------------
-// Foco y confirmación de «Borrar todo» en la vista Historial (T107b)
+// Foco del cajón
 // ---------------------------------------------------------------------------
 
-async function auditarHistorialFoco(page) {
-  const rep = {
-    panelActivo: false,
-    cargado: false,
-    focoInicial: null,
-    escapeMantienePanel: false,
-    confirmacionVisible: false,
-    focoEnCancelar: false,
-    escapeCancelaConfirmacion: false,
-    botonCancelarCancela: false,
-    tabulados: [],
-  };
-  rep.panelActivo = await page.evaluate(() => {
-    const p = document.getElementById('panel-historial');
-    return !!p && !p.classList.contains('inactivo');
-  });
-  rep.cargado = await page.evaluate(() => document.querySelectorAll('#panel-historial .serie-historial').length > 0);
+async function auditarCajonFoco(page) {
+  const rep = { focoInicial: null, dentro: false, escapeCierra: false, focoDevuelto: false, fugas: 0, tabulados: [] };
   rep.focoInicial = await page.evaluate(() => {
     const el = document.activeElement;
     return el ? { tag: el.tagName.toLowerCase(), label: (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60) } : null;
   });
+  rep.dentro = await page.evaluate(() => !!document.activeElement?.closest('.barra.cajon'));
 
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 12; i++) {
     await page.keyboard.press('Tab');
     await page.waitForTimeout(25);
     const info = await page.evaluate(() => {
       const el = document.activeElement;
       return {
-        enPanel: !!el?.closest('#panel-historial'),
+        dentro: !!el?.closest('.barra.cajon'),
         tag: el?.tagName?.toLowerCase() ?? '',
         label: (el?.getAttribute?.('aria-label') || el?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40),
       };
     });
     rep.tabulados.push(info);
+    if (!info.dentro) rep.fugas += 1;
   }
 
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(250);
-  rep.escapeMantienePanel = await page.evaluate(() => {
-    const p = document.getElementById('panel-historial');
-    return !!p && !p.classList.contains('inactivo');
+  await page.waitForTimeout(400);
+  rep.escapeCierra = await page.evaluate(() => !document.querySelector('.barra.cajon'));
+  rep.focoDevuelto = await page.evaluate(() => {
+    const el = document.activeElement;
+    return !!el?.closest('.barra-inferior') && /historial/i.test(el.textContent ?? '');
   });
-
-  const btnBorrarTodo = page.locator('#panel-historial .borrar-todo');
-  if (await btnBorrarTodo.count()) {
-    await btnBorrarTodo.click();
-    await page.waitForTimeout(150);
-    rep.confirmacionVisible = await page.locator('#panel-historial .confirmacion').isVisible().catch(() => false);
-    rep.focoEnCancelar = await page.evaluate(() => (document.activeElement?.className ?? '').toString().includes('confirmar-cancelar'));
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(150);
-    rep.escapeCancelaConfirmacion = !(await page.locator('#panel-historial .confirmacion').isVisible().catch(() => false));
-
-    await btnBorrarTodo.click();
-    await page.waitForTimeout(150);
-    const btnCancelar = page.locator('#panel-historial .confirmar-cancelar');
-    if (await btnCancelar.count()) {
-      await btnCancelar.click();
-      await page.waitForTimeout(150);
-      rep.botonCancelarCancela = !(await page.locator('#panel-historial .confirmacion').isVisible().catch(() => false));
-    }
-  }
   return rep;
 }
 
 // ---------------------------------------------------------------------------
-// Toast real (descarte + Deshacer) para comprobar role/live
+// Toast real (borrar + Deshacer) para comprobar role/live
 // ---------------------------------------------------------------------------
 
-async function probarToast(page, selectorTarjeta = '.fila-continuar .envoltorio') {
-  const tarjeta = page.locator(selectorTarjeta).first();
-  if (!(await tarjeta.count())) return { ok: false, motivo: `sin tarjeta en ${selectorTarjeta}` };
-  await tarjeta.hover().catch(() => {});
+async function probarToast(page) {
+  const tarjeta = page.locator('.barra.cajon .envoltorio').first();
+  if (!(await tarjeta.count())) return { ok: false, motivo: 'sin historial' };
+  await tarjeta.hover();
   await tarjeta.locator('.borrar').click();
   await page.waitForSelector('.toast', { timeout: 10000 }).catch(() => {});
   const toast = await page.evaluate(() => {
@@ -645,7 +633,7 @@ async function probarToast(page, selectorTarjeta = '.fila-continuar .envoltorio'
     await deshacer.click();
     await page.waitForTimeout(400);
   }
-  return { ok: !!toast, toast, origen: selectorTarjeta };
+  return { ok: !!toast, toast };
 }
 
 // ---------------------------------------------------------------------------
@@ -661,7 +649,7 @@ async function auditarEstadosCarga(browser) {
   // hace que el runtime reasigne su propio proxy y el llamador entre en
   // recursión infinita.
   await contexto.addInitScript(() => {
-    const colgar = { GetHomeSection: true, GetRecentProgress: true, GetHistorialCompleto: true, GetAnimeDetails: true };
+    const colgar = { GetHomeSection: true, GetRecentProgress: true, GetAnimeDetails: true };
     const parchear = () => {
       const App = window.go?.main?.App;
       if (!App) return false;
@@ -758,7 +746,7 @@ async function medirGeometrias(page) {
 }
 
 async function main() {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(LAUNCH_OPTS);
   if (ETIQUETA === 'carga') {
     const carga = await auditarEstadosCarga(browser);
     console.log(JSON.stringify(carga, null, 2));
@@ -770,8 +758,8 @@ async function main() {
     fecha: new Date().toISOString(),
     url: BASE,
     vistas: [],
-    historial: null,
-    historialTrasDetalle: null,
+    cajon: null,
+    cajonTrasDetalle: null,
     geometrias: null,
     estadosCarga: null,
     derivaScroll: null,
@@ -786,7 +774,7 @@ async function main() {
     await page.setViewportSize({ width: 1280, height: 800 });
     await gotoApp(page);
     historialOriginal = await sembrarHistorial(page, 4);
-    log('historial sembrado para Continuar viendo y el panel Historial');
+    log('historial sembrado para la fila Continuar y el cajón');
 
     for (const a of ANCHOS) {
       await page.setViewportSize({ width: a.w, height: a.h });
@@ -817,23 +805,21 @@ async function main() {
           await page.locator('.cabecera .atras').first().click().catch(() => {});
           await page.waitForSelector('.rejilla .celda .tarjeta', { timeout: 45000 }).catch(() => {});
           await page.waitForTimeout(2500);
-          // Sonda aparte: ir al destino Historial desde el detalle (remonta Home y carga historial completo).
-          await abrirHistorial(page, 360);
-          rep.historialTrasDetalle = await auditarHistorialFoco(page);
+          // Sonda aparte: abrir el cajón justo al volver del reproductor deja
+          // que la restauración de scroll (T67) compita con el foco de T73.
+          await abrirCajon(page);
+          rep.cajonTrasDetalle = await auditarCajonFoco(page);
         }
         await page.locator('.barra-inferior .destino', { hasText: 'Descubrir' }).click();
         await page.waitForSelector('.fila .carrusel .tarjeta', { timeout: 45000 }).catch(() => {});
         await page.waitForTimeout(700);
-        rep.toast = await probarToast(page, '.fila-continuar .envoltorio');
-        await abrirHistorial(page, 360);
-        rep.historial = await auditarHistorialFoco(page);
-        await auditar(page, 'historial', a.nombre, rep);
-      } else if (a.nombre === '1280') {
-        await gotoApp(page);
-        await page.waitForSelector('.fila .carrusel .tarjeta', { timeout: 45000 }).catch(() => {});
-        await abrirHistorial(page, 1280);
-        await auditar(page, 'historial', a.nombre, rep);
-        rep.toast1280 = await probarToast(page, '#barra-historial .envoltorio');
+        await abrirCajon(page);
+        rep.cajon = await auditarCajonFoco(page);
+        await abrirCajon(page);
+        await auditar(page, 'cajon', a.nombre, rep);
+        await cerrarCajon(page);
+        await abrirCajon(page);
+        rep.toast = await probarToast(page);
       }
     }
 

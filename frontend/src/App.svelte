@@ -3,17 +3,21 @@
   import { get } from 'svelte/store';
   import BarraInferior from './BarraInferior.svelte';
   import BarraLateral from './BarraLateral.svelte';
+  import BarraTitulo from './BarraTitulo.svelte';
   import { cargarFavoritos, favoritosEstado } from './favoritos';
-  import { cargarHistorial } from './historial';
+  import { cargarHistorial, NOMBRE_PROVEEDOR } from './historial';
   import { retomar } from './retomar';
   import { disposeEvents, initEvents, search, searchState } from './stores';
+  import { inicializarTema } from './temas';
   import Toast from './Toast.svelte';
   import { isNarrow, limpiarBusqueda, pestanaHome } from './ui';
+  import { tituloContextoVentana } from './ventana_nativa';
   import {
     claveScroll,
     guardarScroll,
     navegarA,
     recuperarScroll,
+    seleccion,
     vista,
     type VistaNombre,
   } from './views';
@@ -25,13 +29,22 @@
     'Sin conexión con Go. Abre la app en http://localhost:34115 — el puerto 5173 (Vite) no tiene el puente de Wails.';
 
   let puente = true;
+  let enPantallaCompleta = false;
   let vistaPrevia: VistaNombre = 'busqueda';
   /** Para refrescar el historial al salir del reproductor (T49). */
   let vistaPreviaHistorial: VistaNombre = 'busqueda';
+
+  function sincronizarPantallaCompleta(): void {
+    enPantallaCompleta = typeof document !== 'undefined' && Boolean(document.fullscreenElement);
+  }
+
   onMount(() => {
+    inicializarTema();
     // window.go solo lo inyecta el dev server de Wails (:34115),
     // no el servidor de Vite (:5173)
     puente = typeof window !== 'undefined' && Boolean((window as any).go);
+    sincronizarPantallaCompleta();
+    document.addEventListener('fullscreenchange', sincronizarPantallaCompleta);
     initEvents();
     void cargarHistorial();
     void cargarFavoritosAlArranque();
@@ -53,6 +66,9 @@
   }
 
   onDestroy(() => {
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('fullscreenchange', sincronizarPantallaCompleta);
+    }
     disposeEvents();
   });
 
@@ -84,12 +100,16 @@
 
   // --- Barra inferior (T73) -------------------------------------------------
 
+  /** T107: barra de título visible solo con puente Wails y fuera de fullscreen. */
+  $: barraTituloVisible = puente && !enPantallaCompleta;
+  $: contextoVentana = tituloContextoVentana($vista, $seleccion, NOMBRE_PROVEEDOR);
+
   /** La barra inferior solo existe en modo estrecho y fuera del reproductor. */
   $: barraVisible = $isNarrow && $vista !== 'reproductor';
 
   /**
    * Destino resaltado (T73): en `busqueda` con consulta, "buscar"; en
-   * `busqueda` sin consulta, la pestaña del Home (`descubrir`|`favoritos`);
+   * `busqueda` sin consulta, la pestaña del Home (`descubrir`|`favoritos`|`historial`);
    * en `detalle` —y en el reproductor, donde la barra no se ve—, ninguno.
    */
   $: barraActiva =
@@ -131,9 +151,9 @@
 <!--
   Shell (T48): barra a la izquierda + área principal. El scroll sigue siendo el
   de la ventana (min-height, sin overflow en el área) para no romper
-  sincronizarVista. Sin barra en el reproductor y en modo estrecho (donde la
-  barra pasa a cajón fijo y no ocupa columna): ahí la rejilla pasa a 1fr para
-  que el área principal ocupe todo el ancho, como antes.
+  sincronizarVista. Sin barra en el reproductor y en modo estrecho (donde el
+  cajón se retiró en T107a): ahí la rejilla pasa a 1fr para que el área
+  principal ocupe todo el ancho, como antes.
 
   T73: en modo estrecho, la navegación es la barra inferior (`BarraInferior`);
   `.raiz` (`display: contents`) expone `--bar-offset` (alto de la barra +
@@ -142,7 +162,12 @@
 <div
   class="raiz"
   style:--bar-offset={barraVisible ? 'calc(var(--bar-h) + var(--sab))' : '0px'}
+  style:--titlebar-offset={barraTituloVisible ? 'var(--titlebar-h)' : '0px'}
 >
+  {#if barraTituloVisible}
+    <BarraTitulo contexto={contextoVentana} />
+  {/if}
+
   <div class="app-shell" class:sin-barra={$vista === 'reproductor' || $isNarrow}>
     {#if $vista !== 'reproductor' && !$isNarrow}
       <BarraLateral onOpen={retomar} />
@@ -185,7 +210,7 @@
   .app-shell {
     display: grid;
     grid-template-columns: auto 1fr;
-    min-height: 100vh;
+    min-height: calc(100vh - var(--titlebar-offset, 0px));
   }
   .app-shell.sin-barra {
     grid-template-columns: 1fr;

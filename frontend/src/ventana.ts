@@ -68,3 +68,68 @@ export function recuperarVisibles(clave: string): number | undefined {
 export function olvidarVisibles(clave: string): void {
   visiblesPorClave.delete(clave);
 }
+
+export const TAMANO_RANGO_EPISODIOS = 50;
+
+export interface RangoEpisodios {
+  indice: number;       // 0, 1, 2...
+  inicioIndice: number; // índice inclusivo en la lista ascendente
+  finIndice: number;    // índice exclusivo en la lista ascendente
+  desdeNumero: number;  // número del primer episodio del bloque
+  hastaNumero: number;  // número del último episodio del bloque
+  etiqueta: string;     // ej. "1 – 50"
+}
+
+export function calcularRangosEpisodios(
+  numerosOrdenadosAsc: readonly number[],
+  tamanoBloque: number = TAMANO_RANGO_EPISODIOS
+): RangoEpisodios[] {
+  const bloque =
+    Number.isFinite(tamanoBloque) && tamanoBloque >= 1
+      ? Math.floor(tamanoBloque)
+      : TAMANO_RANGO_EPISODIOS;
+  const total = numerosOrdenadosAsc.length;
+  if (total <= bloque) return [];
+
+  const rangos: RangoEpisodios[] = [];
+  for (let inicio = 0, indice = 0; inicio < total; inicio += bloque, indice += 1) {
+    const fin = Math.min(inicio + bloque, total);
+    const desdeNumero = numerosOrdenadosAsc[inicio];
+    const hastaNumero = numerosOrdenadosAsc[fin - 1];
+    const etiqueta =
+      fin - inicio === 1 ? `${desdeNumero}` : `${desdeNumero} – ${hastaNumero}`;
+    rangos.push({
+      indice,
+      inicioIndice: inicio,
+      finIndice: fin,
+      desdeNumero,
+      hastaNumero,
+      etiqueta,
+    });
+  }
+  return rangos;
+}
+
+export function buscarIndicePorNumeroEpisodio(
+  numeros: readonly number[],
+  objetivo: number
+): number {
+  if (numeros.length === 0 || !Number.isFinite(objetivo) || objetivo <= 0) {
+    return -1;
+  }
+
+  let mejorIndice = -1;
+  let mejorDistancia = Infinity;
+
+  for (let i = 0; i < numeros.length; i += 1) {
+    const n = numeros[i];
+    if (n === objetivo) return i;
+    const distancia = Math.abs(n - objetivo);
+    if (distancia < mejorDistancia) {
+      mejorDistancia = distancia;
+      mejorIndice = i;
+    }
+  }
+
+  return mejorIndice;
+}

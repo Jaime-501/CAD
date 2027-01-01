@@ -15,6 +15,7 @@
     favoritosEstado,
     marcarFavorito,
   } from './favoritos';
+  import Icono from './Icono.svelte';
 
   export let provider: string;
   export let animeId: string;
@@ -82,11 +83,7 @@
     disabled={ocupado}
     on:click={() => void alternar()}
   >
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-      <path
-        d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"
-      />
-    </svg>
+    <Icono nombre={marcada ? 'estrella-llena' : 'estrella'} tam={20} />
   </button>
   {#if aviso !== ''}
     <span class="aviso" role="status">{aviso}</span>
@@ -106,27 +103,24 @@
     justify-content: center;
     padding: 6px;
     background: transparent;
-    border: none;
+    border: var(--border-width, 1px) solid transparent;
     border-radius: var(--r-md);
     color: var(--text-3);
     cursor: pointer;
-  }
-  .estrella svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.75;
-    stroke-linejoin: round;
+    transition:
+      color var(--dur-fast) var(--ease-std),
+      background var(--dur-fast) var(--ease-std),
+      border-color var(--dur-fast) var(--ease-std);
   }
   .estrella.marcada {
-    color: var(--brand-400);
-  }
-  .estrella.marcada svg {
-    fill: currentColor;
+    color: var(--fav);
+    background: color-mix(in srgb, var(--fav) 12%, transparent);
+    border-color: color-mix(in srgb, var(--fav) 40%, transparent);
   }
   /* T74: el hover solo en punteros finos (no se queda pegado en táctil). */
   @media (hover: hover) and (pointer: fine) {
     .estrella:hover:not(:disabled) {
-      color: var(--brand-400);
+      color: var(--fav);
     }
   }
   .estrella:disabled {
@@ -134,11 +128,11 @@
     cursor: default;
   }
   .estrella:focus-visible {
-    outline: 2px solid var(--brand-400);
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: var(--ring);
   }
   .aviso {
-    font-size: 13px;
+    font-size: var(--fs-xs);
     color: var(--danger);
   }
   /* T74: en modo estrecho, objetivo táctil de 44 px y aviso flotante que no

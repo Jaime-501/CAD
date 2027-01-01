@@ -49,6 +49,7 @@ internal/app             núcleo (package app): orquestación testeable con dobl
   nucleo.go              el núcleo; sin dependencia de Wails (reglas P1–P3)
   retomar.go             "Retomar" y "Siguiente ▸" (lógica de la tabla de acciones, T46)
   portabilidad_test.go   guardia P2/P3 con go/parser: internal/** sin wailsapp ni os.UserConfigDir
+  nucleo_sqlite_test.go  tests de integración SQLite + caché L2 (T104)
 internal/logx            logging estructurado con redacción de secretos
 internal/httpx           cliente HTTP con cookiejar, errores tipados y reintentos
 internal/models          modelos de dominio (sin dependencias del proyecto)
@@ -57,8 +58,16 @@ internal/scraper/jkanime            JKAnime: búsqueda, detalle, episodios AJAX,
 internal/scraper/jkanime/extractors extractores de vídeo (jkplayer, jk.php, var servers, MediaFire)
 internal/scraper/animeav1           AnimeAV1 (SvelteKit): __data.json + devalue, lotes de 50, HLS derivado, Home
 internal/stream          proxy local de streaming (127.0.0.1) + reescritura de manifiestos
-internal/cache           caché de detalle/episodios con TTL
-internal/db              historial de visualización y favoritos (JSON en disco)
+internal/cache           caché en memoria (L1) de detalle/episodios y Home con TTL
+internal/db              persistencia SQLite en comfort_anime.db (modernc.org/sqlite, Go puro sin CGO):
+  driver_sqlite.go       registro del driver SQLite (T99)
+  sqlite.go              apertura, DSN, PRAGMAs (WAL) y respaldo .db.bak (T100)
+  migrations.go          esquema v1 y PRAGMA user_version (T100)
+  db.go                  instancia compartida *DB y cierre limpio del WAL (T101–T103)
+  repository_progress.go tabla watch_progress (T101)
+  repository_favorites.go tabla favorites (T101)
+  importer.go            migración transaccional historial.json/favoritos.json → .bak (T102)
+  repository_cache.go    caché persistente L2 http_cache de Home y Detalle completo (T103)
 frontend/                Svelte 5 + TS + Vite; wailsjs/ es código GENERADO (no editar)
   src/
     api.ts                # ÚNICO punto de acceso al backend (P4)
@@ -66,15 +75,18 @@ frontend/                Svelte 5 + TS + Vite; wailsjs/ es código GENERADO (no 
     favoritos.ts  historial.ts  home.ts  retomar.ts  toasts.ts
     etiquetas.ts  deslizar.ts  ventana.ts  revelar.ts  vite-env.d.ts (+ *.test.ts)
     pantallacompleta.ts   # T91: sincronización ventana nativa ↔ Fullscreen API (+ pantallacompleta.test.ts)
+    ventana_nativa.ts     # T106: estado puro de ventana Frameless (+ ventana_nativa.test.ts)
+    temas_puro.ts  temas.ts  temas.test.ts  # T108: motor de 6 temas + color libre
     App.svelte  Vista*.svelte  Tarjeta*.svelte  Boton*.svelte
     BarraLateral.svelte  FilaAnimes.svelte  GridFavoritos.svelte
     SelectorFuente.svelte  Toast.svelte
     # nuevos en la serie v1.4.0 (T69–T89):
     BarraInferior.svelte  CabeceraVista.svelte  BarraAccion.svelte
     FilaContinuar.svelte  TarjetaContinuar.svelte
-    Icono.svelte  Btn.svelte  Insignia.svelte
+    Icono.svelte  Btn.svelte  Chip.svelte  Insignia.svelte
     Esqueleto.svelte  EstadoVista.svelte
-    VistaHistorial.svelte  TarjetaSerieHistorial.svelte  # T107 (Chip.svelte retirado en T108)
+    # nuevos en la serie v1.7.0 (T106–T117):
+    BarraTitulo.svelte  SelectorTema.svelte  FilaSiguientes.svelte
     assets/               # logo (las fuentes locales vienen de npm)
   wailsjs/                # bindings generados por Wails — NO EDITAR
 docs/firmas/<pkg>.md     firmas reales de cada paquete (si chocan con el código, manda el código)
@@ -117,7 +129,7 @@ docker compose run --rm app wails generate module
 
 `wails dev` y `wails build` también lo regeneran. Los métodos de `app.go` deben devolver `(valor, error)` como máximo (Wails ignora retornos extra). Si el frontend importa algo que no existe, `npm run build` y `npm run check` fallan hasta regenerar. Los payloads de eventos (`episodes:update`, `episodes:complete`) no se generan: se definen a mano en `frontend/src/api.ts`.
 
-Los bindings se regeneraron por última vez en **T106** (v1.6.0): `App.d.ts`/`App.js` añaden los 4 métodos de T105 (`GetHistorialCompleto`, `DescartarContinuarClaves`, `RestaurarContinuarClaves`, `BorrarProgresoEpisodio`; total **20** métodos Wails de negocio, 23 líneas `func (a *App)` en `app.go`) y `models.ts` añade `ContinuarClave` (además de `Anime.type` de T102). Las envolturas tipadas que usa el frontend viven en `frontend/src/api.ts` (único archivo con imports de `wailsjs`, regla P4).
+Los bindings se regeneraron por última vez en **T47** (v1.2): `App.d.ts`/`App.js` añaden los 11 métodos nuevos (`GetHomeSection`, `AddFavorite`, `RemoveFavorite`, `ListFavorites`, `IsFavorite`, `GetRecentProgress`, `DeleteProgressAnime`, `DeleteProviderProgress`, `ClearProgress`, `ResumeAnime`, `GetNextEpisode`) y `models.ts` las clases `Favorite`, `HomeSection`, `ResumeInfo`, `NextEpisode` más `WatchProgress` con sus 5 campos nuevos. Las envolturas tipadas que usa el frontend viven en `frontend/src/api.ts` (único archivo con imports de `wailsjs`, regla P4).
 
 ## Compilar el .exe de Windows desde Docker
 
@@ -133,11 +145,12 @@ El ejecutable queda en `build/bin/miapp.exe` (ignorado por git). La compilación
 
 ## Datos que guarda la app
 
-- **Historial:** `%AppData%\miapp\historial.json` (`os.UserConfigDir()/miapp`, calculado en `app.go` por la regla P3: el núcleo solo recibe la ruta). Un registro por episodio (`anime_id`, `episode_id`, `current_time`, `total_duration`, `is_watched`; umbral 0.90) más, desde la v1.2, `provider`, `anime_title`, `cover_url`, `episode_number` y `updated_at` (Unix s; **0 = registro antiguo**, un `historial.json` de la v1.1 sigue cargando). Escritura atómica; si el archivo se corrompe se renombra a `historial.json.bak` y se empieza vacío. El listado de la barra lateral es `LastPerAnime` (un registro por proveedor+slug, ordenado por `updated_at`).
-- **Favoritos:** `%AppData%\miapp\favoritos.json` — mismo directorio que el historial, array JSON **indentado** de `models.Favorite` (`provider`, `anime_id`, `title`, `cover_url`, `added_at`), escritura atómica y el mismo `.bak` ante un archivo corrupto (`internal/db/favoritos.go`, T42).
-- **Descartados de «Continuar viendo»:** `%AppData%\miapp\continuar_descartados.json` — mismo directorio, JSON indentado, escritura atómica y `.bak` ante corrupción (`internal/db/descartados.go`, T104). Una serie descartada reaparece solo si `updated_at > dismissed_at`.
+- **Base de datos SQLite:** `%AppData%\miapp\comfort_anime.db` (`os.UserConfigDir()/miapp`, calculado en `app.go` por la regla P3: el núcleo solo recibe la ruta). Driver `modernc.org/sqlite` (100 % Go puro sin CGO), modo WAL (`synchronous = NORMAL`, `foreign_keys = ON`, `busy_timeout = 5000`, `_txlock=immediate`), esquema `user_version = 1` con respaldo `comfort_anime.db.bak` ante corrupción y vaciado limpio del archivo `-wal` (`PRAGMA wal_checkpoint(TRUNCATE)`) al cerrar la app.
+- **Historial (`watch_progress`):** un registro por episodio (`anime_id`, `episode_id`, `current_time`, `total_duration`, `is_watched`; umbral 0.90) más `provider`, `anime_title`, `cover_url`, `episode_number` y `updated_at` (Unix s; **0 = registro antiguo**). El listado de la barra lateral es `LastPerAnime` (un registro por proveedor+slug, ordenado por `updated_at`).
+- **Favoritos (`favorites`):** clave `(provider, anime_id)` con `title`, `cover_url` y `added_at`.
+- **Migración automática desde JSON:** en el primer arranque sobre una BD sin `json_migrated_v1` en `app_meta`, `internal/db/importer.go` importa `historial.json` y `favoritos.json` en una única transacción SQL y los renombra a `historial.json.bak` y `favoritos.json.bak` solo tras confirmar el `COMMIT` (`Zero Data Loss`). Si un JSON estaba corrupto se respalda con `slog.Warn` para no impedir el arranque.
 - **Carpeta `miapp.exe`:** la crea WebView2 para su perfil (caché, cookies del webview). No es de la app.
-- **Caché de detalle/episodios y de las secciones del Home:** solo en memoria, con TTL de 10 min (`home:<proveedor>` en `internal/app/nucleo.go`); no se persiste.
+- **Caché de detalle/episodios y de las secciones del Home (L1 + L2):** memoria (`internal/cache`) respaldada por la tabla `http_cache` en SQLite con TTL de 10 min (`home:<proveedor>` y detalle **solo cuando `Complete == true`**). Las fuentes de vídeo (`VideoSource`) **nunca** se cachean ni se persisten (Regla General 9).
 - En Docker, estos archivos se escriben dentro del contenedor, no en `%AppData%`.
 
 ## Limitaciones conocidas (técnicas)
@@ -154,7 +167,7 @@ Dos limitaciones de la v1.1 quedaron **resueltas en la v1.2** y ya no figuran aq
 - Los logs pasan por `internal/logx`: cookies, CSRF, `Authorization`/`Set-Cookie` y **URLs firmadas** (`?e=`, `?st=`, …) salen redactados.
 - `frontend/index.html` declara `<meta name="referrer" content="no-referrer">`: algunos orígenes devuelven 403 en las portadas si se envía `Referer` (se mantuvo al retirar AnimeFLV; el CDN de AnimeAV1 no lo exige). No la quites.
 
-## Verificación visual de la UI (v1.6.0)
+## Verificación visual de la UI (v1.5.1)
 
 Desde la serie **T69–T89** hay dos herramientas **de solo lectura** (no tocan código de producto) que
 miden la interfaz en el navegador real. Necesitan la app levantada (`docker compose up`) y se ejecutan
@@ -172,29 +185,28 @@ NODE_PATH="$(npm root -g)/@playwright/mcp/node_modules" \
 | `capturar` | Tokens por `getComputedStyle` + `overflowH` de cada vista a 360/768/1280 |
 | `comparar` | Diferencias por canal (> `tol`) entre dos carpetas de capturas |
 | `pixel` | Color (hex + rgba) de un punto de una captura |
-| `tactiles` | Objetivos táctiles de `.btn` (≥ 44×44) en Home (sano y error forzado) y detalle, con conteos por ancho y vista (`Chip.svelte` retirado en T108) |
-| `shell` | Barra inferior móvil, destinos, panel Historial, geometría y scroll T66/T67 |
+| `tactiles` | Objetivos táctiles de las primitivas (`.btn` ≥ 44×44, `.chip` ≥ 40) |
+| `shell` | Barra inferior móvil, destinos, cajón, geometría y scroll T66/T67 |
 | `cabecera` | Cabecera compacta de detalle y reproductor (táctiles, sticky, título largo) |
 | `buscador` | Buscador y pestañas del Home en modo estrecho (lupa, ✕, foco) |
 | `filas` | Carruseles y tarjeta del Home (sangrado, flechas, puntero grueso) |
-| `continuar` | Fila «Continuar viendo» (tarjetas, progreso, descarte con «Deshacer») |
+| `continuar` | Fila «Continuar viendo» (tarjetas, progreso, sembrado del historial) |
 | `busqueda` | Rejilla de resultados y sus estados (cargando, error, vacío) |
 | `ficha` | Ficha de detalle (portada, chips, géneros, sinopsis plegable) |
-| `cta` | Barra de acción fija «Continuar / Reiniciar» y salida al destino Historial |
+| `cta` | Barra de acción fija «Continuar / Reiniciar» |
 | `episodios` | Tarjeta de episodio y rejilla (columnas, alto constante, estados) |
 | `orden` | Orden ascendente/descendente de episodios |
 | `reproductor` | Layout del reproductor y selector de fuentes |
 | `siguiente` | Chip «Siguiente ▸» (tamaño, solape, discreto, teclado) |
 | `pantallacompleta` | Sincronización ventana ↔ `fullscreenchange` y botón propio sobre `.marco` (casos A–L) |
-| `favoritos` | Cuadrícula de favoritos, toast y deslizar en la barra lateral (1280) / fila móvil (360/390) |
-| `historial` | Pestaña/vista «Historial» (series agrupadas, episodios anidados, borrados con «Deshacer», confirmación, estados y móvil Home → Historial) |
-| `estados` | Estados de carga/error/vacío de Home, detalle, reproductor, barra lateral e Historial |
+| `favoritos` | Cuadrícula de favoritos, toast y deslizar en el cajón |
+| `estados` | Estados de carga/error/vacío de Home, detalle, reproductor y cajón |
 | `rendimiento` | Frames, scripting/tarea/layout, nodos, reduced-motion y reduced-transparency |
 
-Total: **21 modos** (`capturar` por defecto + `comparar` + 19 `else if`). Cada modo imprime una tabla `| comprobación | ok | detalle |` y su recuento
-(`Comprobaciones: X/Y OK`). `a11y_auditoria.mjs` recorre **12** combinaciones vista×ancho y resume
+Cada modo imprime una tabla `| comprobación | ok | detalle |` y su recuento
+(`Comprobaciones: X/Y OK`). `a11y_auditoria.mjs` recorre 11 combinaciones vista×ancho y resume
 **contraste** (normal, con foco y en hover), **nombres accesibles**, **jerarquía de encabezados**,
-**ARIA**, **anillo de foco**, **foco de la vista Historial**, **estados de carga** y **deriva de scroll**.
+**ARIA**, **anillo de foco**, **foco del cajón**, **estados de carga** y **deriva de scroll**.
 
 > Los modos que siembran datos (historial, favoritos) los **restauran** al terminar. Las capturas
 > van a `docs/img/v1.4/<modo>/` (ignorado por git), salvo `pantallacompleta`, que usa
@@ -223,7 +235,7 @@ Versionado semántico (`vMAYOR.MENOR.PARCHE`).
 
 ## Trabajo con agentes
 
-El proyecto se construyó con un plan de tareas (`tareas/`) ejecutadas por un agente de código: T01–T29 en la v1.0, T30–T36 (AnimeAV1, v1.1.0; T30–T35 en la rama `feature/animeav1`, ya fusionada en `main` — T36 fue el cierre documental), T37 (preparación para Android: núcleo en `internal/app`, reglas P1–P7), T38 (su cierre documental) y T39–T57 (v1.2.0 **publicada**: Home por proveedor con su pulido visual —T53b—, historial lateral con retomar, favoritos y el botón "Siguiente ▸" con su estado discreto —T55 y T57—, rama `feature/home-historial-favoritos`), cerrada con T56 (título CAD, versionado y docs) y el **cierre documental** (etiquetado T58, luego **renumerado T59**) tras la prueba manual con el `.exe` y la release, que hizo el humano; **T58** (dos bugs visuales de la v1.2.0: carátula del historial al retomar y contador de favoritos al arrancar) y **T59** (cierre documental de la **v1.2.1 publicada**, `productVersion` 1.2.1, tag `v1.2.1`); **T64–T68** (v1.3.0 **preparada**, rama `feature/episodios-incrementales`: lógica pura de la ventana de episodios —`frontend/src/ventana.ts` + `ventana.test.ts`—, revelado animado de las tarjetas de episodio al entrar en el viewport —`frontend/src/revelar.ts`; sin paginar—, clave de scroll del detalle por proveedor+slug —`frontend/src/views.ts` + `views.test.ts`—, restauración del scroll del detalle al recargar la lista y cierre documental; `productVersion` 1.3.0, sin tag ni release); y **T69–T89** (v1.4.0 **preparada**, rama `feature/rediseno-movil`: rediseño y enfoque móvil —tokens y primitivas, barra inferior y cajón, cabecera, buscador, filas, «Continuar viendo», rejilla de resultados, ficha, CTA fija, tarjeta de episodio, orden, reproductor, chip «Siguiente», favoritos y toasts, estados, movimiento y rendimiento, accesibilidad AA y el cierre de **T89**; `productVersion` 1.4.0, sin tag ni release). La **v1.4.0 se publicó** (tag `v1.4.0`) tras la prueba manual y la release del humano, que también hizo el cierre **T89b** (fallos conocidos de la v1.4.0: velo del cajón, foco y detalles visuales). Con **T90** se fijó la regla de higiene al cerrar una serie. La serie **T91–T94** prepara la **v1.5.0** en la rama `feature/pantalla-completa`: **T91** módulo puro `pantallacompleta.ts` + test y las dos funciones de `api.ts` (`ventanaPantallaCompleta`, `esVentanaPantallaCompleta`), **T92** sincronización de la ventana nativa con `fullscreenchange`, **T93** botón propio de pantalla completa sobre `.marco` (con el chip «Siguiente ▸» dentro), **T93b** ocultación del control nativo del `<video>` y **T94** diagnóstico de `estados`/`reproductor` (sin regresión de código) y cierre documental (`productVersion` 1.5.0, sin tag ni release; los hace el humano tras la prueba manual con el `.exe`), y la serie **T95–T98** (rama `chore/higiene-v1.5`): **T95** arreglo del modo `tactiles` de `verificar_ui.mjs`, **T96** diagnóstico del `pageerror` del dev server (ruido, no afecta al `.exe`), **T97** diagnóstico y **T97b** corrección de la deriva de +52 px del scroll del detalle, y **T98** cierre de la **v1.5.1** (`productVersion` 1.5.1, sin tag ni release).
+El proyecto se construyó con un plan de tareas (`tareas/`) ejecutadas por un agente de código: T01–T29 en la v1.0, T30–T36 (AnimeAV1, v1.1.0; T30–T35 en la rama `feature/animeav1`, ya fusionada en `main` — T36 fue el cierre documental), T37 (preparación para Android: núcleo en `internal/app`, reglas P1–P7), T38 (su cierre documental) y T39–T57 (v1.2.0 **publicada**: Home por proveedor con su pulido visual —T53b—, historial lateral con retomar, favoritos y el botón "Siguiente ▸" con su estado discreto —T55 y T57—, rama `feature/home-historial-favoritos`), cerrada con T56 (título CAD, versionado y docs) y el **cierre documental** (etiquetado T58, luego **renumerado T59**) tras la prueba manual con el `.exe` y la release, que hizo el humano; **T58** (dos bugs visuales de la v1.2.0: carátula del historial al retomar y contador de favoritos al arrancar) y **T59** (cierre documental de la **v1.2.1 publicada**, `productVersion` 1.2.1, tag `v1.2.1`); **T64–T68** (v1.3.0 **preparada**, rama `feature/episodios-incrementales`: lógica pura de la ventana de episodios —`frontend/src/ventana.ts` + `ventana.test.ts`—, revelado animado de las tarjetas de episodio al entrar en el viewport —`frontend/src/revelar.ts`; sin paginar—, clave de scroll del detalle por proveedor+slug —`frontend/src/views.ts` + `views.test.ts`—, restauración del scroll del detalle al recargar la lista y cierre documental; `productVersion` 1.3.0, sin tag ni release); y **T69–T89** (v1.4.0 **preparada**, rama `feature/rediseno-movil`: rediseño y enfoque móvil —tokens y primitivas, barra inferior y cajón, cabecera, buscador, filas, «Continuar viendo», rejilla de resultados, ficha, CTA fija, tarjeta de episodio, orden, reproductor, chip «Siguiente», favoritos y toasts, estados, movimiento y rendimiento, accesibilidad AA y el cierre de **T89**; `productVersion` 1.4.0, sin tag ni release). La **v1.4.0 se publicó** (tag `v1.4.0`) tras la prueba manual y la release del humano, que también hizo el cierre **T89b** (fallos conocidos de la v1.4.0: velo del cajón, foco y detalles visuales). Con **T90** se fijó la regla de higiene al cerrar una serie. La serie **T91–T94** prepara la **v1.5.0** en la rama `feature/pantalla-completa`: **T91** módulo puro `pantallacompleta.ts` + test y las dos funciones de `api.ts` (`ventanaPantallaCompleta`, `esVentanaPantallaCompleta`), **T92** sincronización de la ventana nativa con `fullscreenchange`, **T93** botón propio de pantalla completa sobre `.marco` (con el chip «Siguiente ▸» dentro), **T93b** ocultación del control nativo del `<video>` y **T94** diagnóstico de `estados`/`reproductor` (sin regresión de código) y cierre documental (`productVersion` 1.5.0, sin tag ni release; los hace el humano tras la prueba manual con el `.exe`), y la serie **T95–T98** (rama `chore/higiene-v1.5`): **T95** arreglo del modo `tactiles` de `verificar_ui.mjs`, **T96** diagnóstico del `pageerror` del dev server (ruido, no afecta al `.exe`), **T97** diagnóstico y **T97b** corrección de la deriva de +52 px del scroll del detalle, y **T98** cierre de la **v1.5.1** (`productVersion` 1.5.1, sin tag ni release). La serie **T99–T105** prepara la **v1.6.0** (migración de persistencia JSON a SQLite `comfort_anime.db` con `modernc.org/sqlite` en Go puro sin CGO, modo WAL, importador transaccional `.bak`, caché L2 `http_cache` de Home y Detalle completo e integración en el núcleo; `productVersion` 1.6.0, sin tag ni release).
 `AGENTS.md` resume las reglas para agentes, `PROGRESO.md` es la memoria entre sesiones (los estados históricos, en `docs/PROGRESO_v1.0.md`, `docs/PROGRESO_v1.1.md`, `docs/PROGRESO_v1.2.md`, `docs/PROGRESO_v1.3.md`, `docs/PROGRESO_v1.4.md`, `docs/PROGRESO_v1.5.md`, `docs/PROGRESO_v1.5.1.md` y `docs/PROGRESO_v1.6.md`) y `docs/firmas/` contiene las firmas reales de cada paquete.
 
 ## Regla de higiene al cerrar una serie (T90)

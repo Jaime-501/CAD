@@ -9,23 +9,37 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"miapp/internal/models"
 )
 
 // ---------------------------------------------------------------------------
-// Ayuda: escribir a mano un historial "antiguo" (campos de T41 en cero),
+// Ayuda: insertar a mano un historial "antiguo" (campos de T41 en cero),
 // que es la única forma de tener registros sin fecha o sin provider: Save
 // siempre los rellena.
 // ---------------------------------------------------------------------------
 
-// escribirHistorialViejo deja en el directorio un historial.json con los
-// registros indicados, tal como lo escribiría la app anterior a T41.
-func escribirHistorialViejo(t *testing.T, dir, contenido string) string {
+// escribirHistorialViejo inserta directamente en watch_progress los registros
+// indicados, tal como quedarían importados de un historial.json anterior a
+// T41 (provider vacío y updated_at 0).
+func escribirHistorialViejo(t *testing.T, d *DB, registros ...models.WatchProgress) {
 	t.Helper()
-	ruta := filepath.Join(dir, nombreArchivo)
-	if err := os.WriteFile(ruta, []byte(contenido), 0o644); err != nil {
-		t.Fatalf("WriteFile(%q): %v", ruta, err)
+	for _, p := range registros {
+		visto := 0
+		if p.IsWatched {
+			visto = 1
+		}
+		if _, err := d.sqlDB.Exec(`
+			INSERT INTO watch_progress (
+				anime_id, episode_id, provider, "current_time", total_duration,
+				is_watched, anime_title, cover_url, episode_number, updated_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			p.AnimeID, p.EpisodeID, p.Provider, p.CurrentTime, p.TotalDuration,
+			visto, p.AnimeTitle, p.CoverURL, p.EpisodeNumber, p.UpdatedAt,
+		); err != nil {
+			t.Fatalf("INSERT watch_progress(%s/%s): %v", p.AnimeID, p.EpisodeID, err)
+		}
 	}
-	return ruta
 }
 
 // ---------------------------------------------------------------------------
@@ -279,14 +293,22 @@ func TestLastPerAnimeDesempate(t *testing.T) {
 
 func TestLastPerAnimeRegistrosAntiguosSinFechaAlFinal(t *testing.T) {
 	dir := t.TempDir()
-	// El "nuevo" va el PRIMERO del archivo para que el orden salga del sort,
-	// no del orden del fichero. El "viejo" es un registro anterior a T41
+	// El "nuevo" se inserta primero para que el orden salga del ORDER BY, no
+	// del orden de inserción. El "viejo" es un registro anterior a T41
 	// (updated_at 0 y sin provider: solo su episode_id lleva el prefijo).
-	escribirHistorialViejo(t, dir, `[`+
-		`{"anime_id":"nuevo","episode_id":"jkanime:nuevo:episode:1","current_time":95,"total_duration":100,"is_watched":true,"provider":"jkanime","anime_title":"","cover_url":"","episode_number":1,"updated_at":100},`+
-		`{"anime_id":"viejo","episode_id":"jkanime:viejo:episode:1","current_time":95,"total_duration":100,"is_watched":true,"provider":"","anime_title":"","cover_url":"","episode_number":0,"updated_at":0}`+
-		`]`)
 	d := abrir(t, dir)
+	escribirHistorialViejo(t, d,
+		models.WatchProgress{
+			AnimeID: "nuevo", EpisodeID: "jkanime:nuevo:episode:1",
+			CurrentTime: 95, TotalDuration: 100, IsWatched: true,
+			Provider: "jkanime", EpisodeNumber: 1, UpdatedAt: 100,
+		},
+		models.WatchProgress{
+			AnimeID: "viejo", EpisodeID: "jkanime:viejo:episode:1",
+			CurrentTime: 95, TotalDuration: 100, IsWatched: true,
+			Provider: "", EpisodeNumber: 0, UpdatedAt: 0,
+		},
+	)
 
 	ultimos := d.LastPerAnime()
 	if len(ultimos) != 2 {
@@ -396,7 +418,7 @@ func TestDeleteAnimeInexistenteDevuelveCeroSinError(t *testing.T) {
 		if err := d.SaveProgress(progreso("bleach", "jkanime:bleach:episode:1")); err != nil {
 			t.Fatalf("SaveProgress: %v", err)
 		}
-		ruta := filepath.Join(dir, nombreArchivo)
+		ruta := filepath.Join(dir, NombreArchivoDB)
 		antes, err := os.ReadFile(ruta)
 		if err != nil {
 			t.Fatalf("ReadFile: %v", err)
@@ -426,24 +448,27 @@ func TestDeleteAnimeInexistenteDevuelveCeroSinError(t *testing.T) {
 		if err != nil || borrados != 0 {
 			t.Fatalf("DeleteAnime sobre vacío = %d, %v; quería 0 sin error", borrados, err)
 		}
-		entradas, err := os.ReadDir(dir)
-		if err != nil {
-			t.Fatalf("ReadDir: %v", err)
+		// SQLite ya creó comfort_anime.db al abrir; un borrado sin cambios no
+		// debe crear un respaldo ni dejar registros.
+		if _, err := os.Stat(filepath.Join(dir, NombreArchivoDB+sufijoRespaldo)); !os.IsNotExist(err) {
+			t.Errorf("un borrado sin cambios no debe crear .bak (err=%v)", err)
 		}
-		if len(entradas) != 0 {
-			t.Errorf("entradas = %v; un borrado sin cambios no debe escribir nada", entradas)
+		if registros, err := d.GetProgress(""); err != nil || len(registros) != 0 {
+			t.Errorf("registros = %+v (err=%v); el borrado no debía escribir nada", registros, err)
 		}
 	})
 }
 
 func TestDeleteProveedor(t *testing.T) {
 	dir := t.TempDir()
-	// Un registro anterior a T41, sin provider en el JSON: lo borra el
+	// Un registro anterior a T41, sin provider en la base: lo borra el
 	// prefijo del episode_id (ProviderName).
-	escribirHistorialViejo(t, dir, `[`+
-		`{"anime_id":"legacy","episode_id":"jkanime:legacy:episode:1","current_time":10,"total_duration":100,"is_watched":false,"provider":"","anime_title":"","cover_url":"","episode_number":0,"updated_at":0}`+
-		`]`)
 	d := abrir(t, dir)
+	escribirHistorialViejo(t, d, models.WatchProgress{
+		AnimeID: "legacy", EpisodeID: "jkanime:legacy:episode:1",
+		CurrentTime: 10, TotalDuration: 100, IsWatched: false,
+		Provider: "", EpisodeNumber: 0, UpdatedAt: 0,
+	})
 
 	if err := d.SaveProgress(progreso("bleach", "jkanime:bleach:episode:1")); err != nil {
 		t.Fatalf("SaveProgress jkanime:bleach: %v", err)
