@@ -250,8 +250,15 @@ const MEDIR = () => {
 // T72: mide los objetivos táctiles de las primitivas (`.btn` debe llegar a
 // 44×44 y `.chip` a 40 px de alto). Pensado para el arnés de galería temporal.
 const MEDIR_TACTILES = () => {
+  const esVisible = (el) => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    if (el.offsetParent === null && cs.position !== 'fixed') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
   const medir = (sel) =>
-    [...document.querySelectorAll(sel)].map((el) => {
+    [...document.querySelectorAll(sel)].filter(esVisible).map((el) => {
       const r = el.getBoundingClientRect();
       return {
         texto: (el.textContent || '').trim().slice(0, 24),
@@ -8071,13 +8078,14 @@ if (modo === 'comparar') {
   } finally {
     await browser.close();
   }
-  // Anti falso verde: por ancho, el total de .btn medidos no puede ser 0.
+  // Anti falso verde: por ancho, el total de .btn y .chip medidos no puede ser 0.
   for (const a of ANCHOS) {
     const c = conteos[a.nombre] || {};
-    const total = Object.values(c).reduce((n, v) => n + v.btn, 0);
-    if (total === 0) {
+    const totalBtn = Object.values(c).reduce((n, v) => n + v.btn, 0);
+    const totalChip = Object.values(c).reduce((n, v) => n + v.chip, 0);
+    if (totalBtn === 0 || totalChip === 0) {
       fallos++;
-      log(`FALLO: ancho ${a.nombre} sin objetivos medidos (${JSON.stringify(c)})`);
+      log(`FALLO: ancho ${a.nombre} sin objetivos medidos (btn=${totalBtn}, chip=${totalChip}, ${JSON.stringify(c)})`);
     }
   }
   // Si el forzado de error funcionó, debe haberse medido al menos un .btn.
