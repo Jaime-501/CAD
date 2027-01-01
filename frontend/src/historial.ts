@@ -10,7 +10,6 @@ import {
   borrarProgresoEpisodio,
   clearProgress,
   deleteProgressAnime,
-  deleteProviderProgress,
   descartarContinuarClaves,
   getHistorialCompleto,
   getProgress,
@@ -190,34 +189,6 @@ export async function deshacerBorrado(registros: models.WatchProgress[]): Promis
     return;
   }
   cerrarToast();
-}
-
-/**
- * Borra el historial de **un proveedor** (T52): guarda copia de todos sus
- * registros, borra en el backend, recarga la lista y ofrece "Deshacer"
- * durante 5 s (reutiliza `deshacerBorrado`). Sin diálogo de confirmación.
- * Si no hay registros de ese proveedor no se borra ni se avisa.
- */
-export async function borrarProveedor(provider: string, nombre: string): Promise<void> {
-  try {
-    const registros = (await getProgress('')).filter((r) => proveedorDe(r) === provider);
-    if (registros.length === 0) return;
-    await deleteProviderProgress(provider);
-    await cargarHistorial();
-    await cargarHistorialCompleto();
-    mostrarToast(`Historial de ${nombre} borrado (${registros.length})`, {
-      accion: {
-        etiqueta: 'Deshacer',
-        fn: async () => {
-          await deshacerBorrado(registros);
-          await cargarHistorialCompleto();
-        },
-      },
-    });
-  } catch (e) {
-    console.warn('[historial] no se pudo borrar el historial del proveedor:', String(e));
-    mostrarToast('No se pudo borrar el historial');
-  }
 }
 
 /**

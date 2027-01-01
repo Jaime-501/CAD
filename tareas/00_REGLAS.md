@@ -41,17 +41,17 @@ internal/
     testdata/             # manifiestos .m3u8 de prueba
   cache/                  # caché en memoria con TTL                      (T21)
     cache.go
-  db/                     # historial y favoritos (JSON en disco)         (T22, T42)
-    db.go  favoritos.go
+  db/                     # historial, favoritos y descartados (JSON)   (T22, T42, T104)
+    db.go  favoritos.go  descartados.go
 docs/
   firmas/                 # firmas reales por paquete (httpx.md, models.md, ...)
   investigacion/          # notas de investigación (animeav1.md, home.md)
   img/                    # capturas para la documentación
   BITACORA.md             # historial; NO se lee por defecto
   DESARROLLO.md           # guía de desarrollo
-  PROGRESO_v1.0.md … PROGRESO_v1.5.md  PROGRESO_v1.5.1.md  PROGRESO_embeds_adds.md  # historiales
+  PROGRESO_v1.0.md … PROGRESO_v1.5.md  PROGRESO_v1.5.1.md  PROGRESO_v1.6.md  PROGRESO_embeds_adds.md  # historiales
 tareas/
-  archivo/                # fichas cerradas (T01–T98)
+  archivo/                # fichas cerradas (T01–T108)
 frontend/
   index.html              # documento HTML (meta referrer no-referrer, lang="es")
   src/
@@ -66,8 +66,9 @@ frontend/
     # nuevos en la serie v1.4.0 (T69–T89):
     BarraInferior.svelte  CabeceraVista.svelte  BarraAccion.svelte
     FilaContinuar.svelte  TarjetaContinuar.svelte
-    Icono.svelte  Btn.svelte  Chip.svelte  Insignia.svelte
+    Icono.svelte  Btn.svelte  Insignia.svelte
     Esqueleto.svelte  EstadoVista.svelte
+    VistaHistorial.svelte  TarjetaSerieHistorial.svelte  # T107 (Chip.svelte retirado en T108)
     assets/               # logo (las fuentes locales vienen de npm)
   wailsjs/                # bindings generados por Wails — NO EDITAR
 ```

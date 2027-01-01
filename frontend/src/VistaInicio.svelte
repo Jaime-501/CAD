@@ -44,17 +44,21 @@
    * la sesión (desviación anotada en PROGRESO.md).
    */
   $: pestana = $pestanaHome;
+  let ultimaPestana: Pestana | null = null;
   let tabDescubrir: HTMLButtonElement;
   let tabFavoritos: HTMLButtonElement;
   let tabHistorial: HTMLButtonElement;
 
+  // T108: recargar el historial completo cuando `pestanaHome` pasa a
+  // `'historial'` (también al montar ya en esa pestaña, sin recarga duplicada).
+  $: if (pestana !== ultimaPestana) {
+    ultimaPestana = pestana;
+    if (pestana === 'historial') void cargarHistorialCompleto();
+  }
+
   onMount(() => {
     const estadoActual = get(home);
     if (PROVEEDORES_HOME.some((p) => !(p.id in estadoActual))) cargarTodo();
-    // T107: al volver del detalle/reproductor el Home se remonta; si la
-    // pestaña Historial sigue activa, se recarga (no hay hook que tocar en
-    // App.svelte). También cubre entrar directamente con esa pestaña.
-    if (get(pestanaHome) === 'historial') void cargarHistorialCompleto();
   });
 
   /** "Actualizar" deshabilitado mientras algún proveedor tenga la petición en curso. */
@@ -69,7 +73,6 @@
   function seleccionar(destino: Pestana): void {
     pestanaHome.set(destino);
     if (destino === 'favoritos') void cargarFavoritos();
-    if (destino === 'historial') void cargarHistorialCompleto();
   }
 
   /** Flechas ← → y Inicio/Fin entre pestañas (patrón ARIA de *tabs*). */

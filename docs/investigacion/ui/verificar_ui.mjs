@@ -6717,6 +6717,32 @@ async function historial() {
       await ctx.close();
     });
 
+    await paso('G2: móvil desde Home carga sin quedarse en aria-busy (T108)', async () => {
+      const ctx = await browser.newContext({ viewport: { width: 360, height: 740 } });
+      const p = await ctx.newPage();
+      await gotoApp(p);
+      await p.waitForSelector('.barra-inferior', { timeout: 15000 });
+      await p.locator('.barra-inferior button', { hasText: 'Historial' }).click();
+      await p
+        .waitForFunction(
+          () => {
+            const c = document.querySelector('#panel-historial .cuerpo-historial');
+            return !!c && c.getAttribute('aria-busy') !== 'true';
+          },
+          null,
+          { timeout: 10000 }
+        )
+        .catch(() => {});
+      const m = await medir(p);
+      check('móvil Home → Historial: sale de aria-busy', m.ariaBusy !== 'true', m.ariaBusy);
+      check(
+        'móvil Home → Historial: muestra contenido, vacío o error real',
+        m.estado === 'vacio' || m.estado === 'error' || m.series > 0,
+        { estado: m.estado, series: m.series }
+      );
+      await ctx.close();
+    });
+
     await paso('H: anti falso verde', async () => {
       check(
         'anti falso verde: se midieron series y botones',
@@ -7743,16 +7769,13 @@ if (modo === 'comparar') {
   let fallos = 0;
   let errorForzadoFunciono = false;
   let cualquierBtnMedido = false;
-  let cualquierChipMedido = false;
-  // T99: conteos por ancho **y vista**. El Home sano (`home`), su estado de
-  // error forzado (`home-error`) y el detalle (`detalle`) van separados.
-  const conteos = {}; // a.nombre -> { home: { btn, chip }, 'home-error': {...}, detalle: {...} }
+  // T99/T108: conteos por ancho **y vista** solo para `.btn` (`Chip.svelte` se
+  // eliminó como código muerto en T108).
+  const conteos = {}; // a.nombre -> { home: { btn }, 'home-error': {...}, detalle: {...} }
   const sumar = (ancho, vista, items) => {
     const c = (conteos[ancho] ??= {});
-    const v = (c[vista] ??= { btn: 0, chip: 0 });
+    const v = (c[vista] ??= { btn: 0 });
     v.btn += items.btn.length;
-    v.chip += items.chip.length;
-    if (items.chip.length) cualquierChipMedido = true;
   };
   const volcar = (ancho, vista, items) => {
     for (const it of items.btn) {
@@ -7761,13 +7784,6 @@ if (modo === 'comparar') {
       cualquierBtnMedido = true;
       console.log(
         `| ${ancho} | ${vista} | btn | ${it.texto || '—'} | ${it.w} | ${it.h} | ${ok ? 'sí' : 'NO'} |`
-      );
-    }
-    for (const it of items.chip) {
-      const ok = it.h >= 40;
-      if (!ok) fallos++;
-      console.log(
-        `| ${ancho} | ${vista} | chip | ${it.texto || '—'} | ${it.w} | ${it.h} | ${ok ? 'sí' : 'NO'} |`
       );
     }
   };
@@ -7780,7 +7796,7 @@ if (modo === 'comparar') {
       // Esperar la carga del Home: nunca se espera `.btn` (el Home sano no lo usa).
       await page.waitForSelector('.fila .carrusel .tarjeta', { timeout: 60000 }).catch(() => {});
 
-      // 1. Medición del Home sano (cubre .chip y los .btn que existan).
+      // 1. Medición del Home sano (los .btn que existan).
       const sano = await page.evaluate(MEDIR_TACTILES);
       sumar(a.nombre, 'home', sano);
       volcar(a.nombre, 'home', sano);
@@ -7815,9 +7831,7 @@ if (modo === 'comparar') {
           app.GetHomeSection = window.__origGetHomeSection;
       });
 
-      // 3. T99: segunda vista estable (detalle de AnimeAV1). En la app real no
-      //    renderiza ningún `.chip` (Chip.svelte no se importa en ninguna vista),
-      //    pero se mide con el mismo MEDIR_TACTILES y se reporta el 0 por vista.
+      // 3. T99: segunda vista estable (detalle de AnimeAV1).
       try {
         await page.goto(BASE, { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('.fila .carrusel .tarjeta', { timeout: 60000 }).catch(() => {});
@@ -7828,12 +7842,12 @@ if (modo === 'comparar') {
         volcar(a.nombre, 'detalle', det);
       } catch (e) {
         conteos[a.nombre] ??= {};
-        conteos[a.nombre].detalle ??= { btn: 0, chip: 0 };
+        conteos[a.nombre].detalle ??= { btn: 0 };
         log(`AVISO: no se pudo medir el detalle en ${a.nombre}: ${e.message}`);
       }
       const c = conteos[a.nombre];
-      const total = Object.values(c).reduce((n, v) => n + v.btn + v.chip, 0);
-      console.log(`| ${a.nombre} | total | conteo | btn=${Object.values(c).reduce((n, v) => n + v.btn, 0)} chip=${Object.values(c).reduce((n, v) => n + v.chip, 0)} | | | ${total > 0 ? 'sí' : 'NO'} |`);
+      const total = Object.values(c).reduce((n, v) => n + v.btn, 0);
+      console.log(`| ${a.nombre} | total | conteo | btn=${total} | | | ${total > 0 ? 'sí' : 'NO'} |`);
     }
   } catch (e) {
     log('error:', e.message);
@@ -7841,11 +7855,10 @@ if (modo === 'comparar') {
   } finally {
     await browser.close();
   }
-  // Anti falso verde: por ancho, el total medido (btn + chip, en todas las
-  // vistas) no puede ser 0.
+  // Anti falso verde: por ancho, el total de .btn medidos no puede ser 0.
   for (const a of ANCHOS) {
     const c = conteos[a.nombre] || {};
-    const total = Object.values(c).reduce((n, v) => n + v.btn + v.chip, 0);
+    const total = Object.values(c).reduce((n, v) => n + v.btn, 0);
     if (total === 0) {
       fallos++;
       log(`FALLO: ancho ${a.nombre} sin objetivos medidos (${JSON.stringify(c)})`);
@@ -7856,19 +7869,10 @@ if (modo === 'comparar') {
     fallos++;
     log('FALLO: el forzado de error funcionó pero no se midió ningún .btn');
   }
-  // T99 paso 5: ninguna vista alcanzable renderiza `.chip` (Chip.svelte no se
-  // importa en frontend/src). No se inventa cobertura ni se cambia el criterio
-  // de aprobado: se avisa en cada ejecución para que la deuda quede visible.
-  if (!cualquierChipMedido) {
-    log(
-      'AVISO: no se midió ningún .chip (cobertura real 0). Chip.svelte no se usa en ninguna vista; ' +
-        'no se cambia el criterio de aprobado (T99 paso 5).'
-    );
-  }
   console.log('\nConteos por ancho y vista:');
   for (const a of ANCHOS) {
     const c = conteos[a.nombre] || {};
-    const partes = Object.entries(c).map(([v, x]) => `${v} btn=${x.btn} chip=${x.chip}`);
+    const partes = Object.entries(c).map(([v, x]) => `${v} btn=${x.btn}`);
     console.log(`  ${a.nombre}: ${partes.join(' · ') || 'sin medición'}`);
   }
   console.log(fallos === 0 ? '\nTodos los objetivos táctiles cumplen.' : `\n${fallos} objetivos NO cumplen.`);

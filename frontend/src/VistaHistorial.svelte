@@ -11,10 +11,10 @@
    * - ✕ de serie → `borrarAnime`; ✕ de episodio → `borrarEpisodio` (ambos con
    *   «Deshacer» en el toast);
    * - «Borrar todo el historial» pide confirmación local de 6 s antes de
-   *   llamar a `borrarTodo` (patrón de `BarraLateral`, sin importarlo).
+   *   llamar a `borrarTodo`.
    *
-   * La carga la dispara `VistaInicio` al seleccionar la pestaña y al montarse
-   * con la pestaña ya activa (volver del detalle/reproductor remonta el Home).
+   * La carga la dispara `VistaInicio` cuando `pestanaHome` pasa a `'historial'`
+   * (incluye montar ya en esa pestaña).
    * El estado `error` de la carga NO se disfraza de vacío.
    */
   import { onDestroy, tick } from 'svelte';
@@ -132,7 +132,7 @@
     void borrarTodo();
   }
 
-  /** Escape cancela la confirmación sin cerrar el cajón (T107 conserva el cajón). */
+  /** Escape cancela la confirmación en curso. */
   function alTeclar(e: KeyboardEvent): void {
     if (e.key !== 'Escape' || !confirmando) return;
     e.preventDefault();

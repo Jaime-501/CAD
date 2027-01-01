@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.6.0
+
+Separación de «Continuar viendo» (descartable) e «Historial» (completo, con borrado real),
+tipo de obra en búsqueda y Home, y retirada del cajón lateral en móvil. Sin tag ni release.
+
+### Añadido
+
+- **Vista «Historial»** (T107): tercera pestaña del Home (y destino «Historial» en la barra
+  inferior móvil) con el historial completo agrupado por serie y episodios anidados por
+  número descendente, borrado real de episodio y de serie con «Deshacer», y «Borrar todo el
+  historial» con confirmación local de 6 s.
+- **Insignia de tipo de obra** (T101/T102): `models.Anime.Type` en búsqueda y Home de
+  JKAnime y AnimeAV1 (`series|movie|ova|ona|special|unknown`), pintada como `Insignia` en
+  las tarjetas de resultado y del Home.
+- **Descartar en «Continuar viendo» con «Deshacer»** (T104–T107a): almacén separado
+  `continuar_descartados.json`; la barra lateral (✕, deslizar, `Delete`, papelera de grupo
+  y «Quitar todo») y la fila móvil (✕ de 44 px) descartan en bloque sin borrar el historial
+  real. Una serie vuelve a aparecer solo si hay progreso nuevo (`updated_at > dismissed_at`).
+- **4 métodos Wails nuevos** (T105/T106; total 16 → 20): `GetHistorialCompleto`,
+  `DescartarContinuarClaves`, `RestaurarContinuarClaves` y `BorrarProgresoEpisodio`.
+
+### Cambiado
+
+- **«Continuar viendo» ya no borra el historial real** (T107a): el borrado real queda solo
+  en la vista «Historial».
+- **Cajón lateral retirado en modo estrecho (`< 900 px`)** (T107a): `BarraLateral` se monta
+  solo en escritorio; en móvil «Historial» navega directamente a la pestaña «Historial» (se
+  retiran `drawerOpen`, `inert`, velo y trampa de foco del cajón).
+- **Vocabulario de `AnimeDetail.Type` en AnimeAV1** (T101): unificado con
+  `models.NormalizeType` (`series|movie|ova|ona|special|unknown`); ya no emite slugs crudos
+  como `tv-anime` o `pelicula`.
+- **Limpieza de código muerto** (T108): retirados `Chip.svelte` (0 usos; `tactiles` ya no
+  espera `.chip`) y `borrarProveedor` de `historial.ts` (0 usos).
+
+### Corregido
+
+- **Carga de la pestaña «Historial» desde el Home móvil** (T108): al pulsar «Historial» en
+  la barra inferior estando ya en el Home, el panel quedaba en «Cargando historial…» porque
+  `VistaInicio` no se remontaba. Ahora reacciona al cambio de `pestanaHome` a `'historial'`
+  sin recargas duplicadas al montar.
+- **Badge `Special` en «Animes recientes» de JKAnime** (T101b): `esClaseDeTipo` reconoce
+  ahora la clase `Special` (normalizada a `special`).
+
 ## 1.5.1
 
 Versión de mantenimiento: corrige la restauración del scroll del detalle en móvil y deja
