@@ -100,6 +100,7 @@ Leyenda: `[ ]` pendiente · `[~]` en curso · `[x]` hecha y verificada
 | [x] | T107a | Retirar el cajón; «Historial» móvil = pestaña Historial; Continuar pasa a `descartarContinuar`; ✕ de 44 px en la fila móvil | T107 |
 | [x] | T107b | Adaptar `verificar_ui.mjs` y `a11y_auditoria.mjs` al cajón retirado | T107a |
 | [x] | T108 | Cierre v1.6.0 (bug de carga del Historial móvil, limpieza `borrarProveedor`/`Chip.svelte` y documentación) | T107b |
+| [x] | T118a | Diagnóstico de solo lectura para acoplar `origin/main` (v1.6.0 SQLite + v1.7.0) sobre `feature/tipo-historial` (`docs/investigacion/integracion_main.md`) | T108 |
 
 > Las notas detalladas de **T99–T108** se archivaron en `docs/PROGRESO_v1.6.md` (regla T90).
 
